@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { createMany, createRecord, deleteEventCascade, deleteRecord, updateRecord, useCollection, useDocument } from '../lib/db'
-import { can, EVENT_STATUS, EXPENSE_CATEGORIES, PRIORITIES, RSVP, TICKET_TYPES } from '../lib/schema'
+import { createMany, createRecord, deleteEventCascade, deleteGuest, deleteRecord, ensureRsvpLinks, refreshRsvpLinks, rsvpUrl, updateRecord, useCollection, useDocument } from '../lib/db'
+import { ARRIVAL_MODES, can, EVENT_STATUS, EXPENSE_CATEGORIES, GUEST_GROUPS, PRIORITIES, RSVP, TICKET_TYPES } from '../lib/schema'
 import { downloadCSV, fmtDate, fmtDateTime, fmtMoney, isEmail, localDateStr } from '../lib/format'
 import {
   Badge, Button, Card, ConfirmDialog, EmptyState, Modal, OptionBadge, PageLoader, ProgressBar, SearchInput, Select, StatCard, Tabs, Textarea, cx, useToast,
@@ -14,15 +14,39 @@ import { eventFields, withClientName } from './eventFields'
 import { taskFields, withTaskNames } from './Tasks'
 import { WhatsAppButton, WhatsAppModal } from '../components/WhatsApp'
 import { TEMPLATES, eventVars } from '../lib/whatsapp'
+import EventSection from '../components/EventSection'
+import Hospitality from './event/Hospitality'
+import { crewModule, marketingModule, productionModule, scheduleModule, transportModule } from './event/modules'
 
 const guestFields = [
   { name: 'name', label: 'Full name', required: true },
+  { name: 'group', label: 'Group', type: 'select', options: GUEST_GROUPS },
   { name: 'email', label: 'Email', type: 'email' },
-  { name: 'phone', label: 'Phone', type: 'tel' },
+  { name: 'phone', label: 'Phone (WhatsApp)', type: 'tel', placeholder: '+91 98765 43210' },
   { name: 'ticketType', label: 'Ticket type', type: 'select', options: TICKET_TYPES, default: 'General' },
   { name: 'rsvp', label: 'RSVP', type: 'select', options: RSVP, default: 'pending', required: true },
+  { name: 'plusOnes', label: 'Additional guests (+1s)', type: 'number', min: 0, max: 20 },
   { name: 'checkedIn', label: 'Checked in', type: 'checkbox', checkLabel: 'Guest has arrived' },
-  { name: 'notes', label: 'Notes', type: 'textarea', span: 2, placeholder: 'Dietary needs, accessibility, seating…' },
+  { name: '_travel', type: 'section', label: 'Arrival & pick-up' },
+  { name: 'arrivalMode', label: 'Arriving by', type: 'select', options: ARRIVAL_MODES },
+  { name: 'travelNumber', label: 'Flight / train no.', placeholder: 'AI 865' },
+  { name: 'arrivalDate', label: 'Arrival date', type: 'date' },
+  { name: 'arrivalTime', label: 'Arrival time', type: 'time' },
+  { name: 'pickupRequired', label: 'Pick-up', type: 'checkbox', checkLabel: 'Needs pick-up on arrival', span: 2 },
+  { name: '_dep', type: 'section', label: 'Departure & drop' },
+  { name: 'departureDate', label: 'Departure date', type: 'date' },
+  { name: 'departureTime', label: 'Departure time', type: 'time' },
+  { name: 'dropRequired', label: 'Drop', type: 'checkbox', checkLabel: 'Needs drop on departure', span: 2 },
+  { name: '_stay', type: 'section', label: 'Accommodation' },
+  { name: 'hotel', label: 'Hotel', placeholder: 'Taj Lands End' },
+  { name: 'roomNumber', label: 'Room', placeholder: '1204' },
+  { name: 'checkIn', label: 'Check-in', type: 'date' },
+  { name: 'checkOut', label: 'Check-out', type: 'date' },
+  { name: '_req', type: 'section', label: 'Special requests' },
+  { name: 'dietary', label: 'Dietary', placeholder: 'Vegetarian, Jain, gluten-free…' },
+  { name: 'accessibility', label: 'Accessibility / other needs', placeholder: 'Wheelchair, elderly, infant…' },
+  { name: 'notes', label: 'Internal notes', type: 'textarea', span: 2, placeholder: 'Seating, VIP handling…' },
+  { name: 'message', label: 'Message from guest (RSVP page)', type: 'textarea', span: 2, disabled: true },
 ]
 
 function expenseFields(vendors) {
@@ -49,6 +73,15 @@ export default function EventDetail() {
   const contacts = useCollection(orgId, 'contacts', { order: 'name', dir: 'asc' })
   const vendors = useCollection(orgId, 'vendors', { order: 'name', dir: 'asc' })
   const members = useCollection(orgId, 'members', { queryOrder: 'joinedAt', order: 'displayName', dir: 'asc' })
+  const byEvent = { filter: ['eventId', '==', id] }
+  const trips = useCollection(orgId, 'transport', { ...byEvent, order: 'dateTime', dir: 'asc' })
+  const crew = useCollection(orgId, 'crew', { ...byEvent, order: 'callTime', dir: 'asc' })
+  const schedule = useCollection(orgId, 'schedule', { ...byEvent, order: 'date', dir: 'asc' })
+  const production = useCollection(orgId, 'production', byEvent)
+  const marketing = useCollection(orgId, 'marketing', byEvent)
+  const rsvps = useCollection(orgId, 'rsvp', byEvent)
+  const [tripPrefill, setTripPrefill] = useState(null)
+  const [linking, setLinking] = useState(false)
   const [tab, setTab] = useState('overview')
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -60,6 +93,26 @@ export default function EventDetail() {
   const [rsvpFilter, setRsvpFilter] = useState('')
   const w = can(role, 'write')
   const d = can(role, 'delete')
+
+  // Pull answers guests submitted on their public RSVP page into the guest list.
+  const synced = useRef(new Set())
+  useEffect(() => {
+    if (!w || !ctx) return
+    rsvps.data.forEach((r) => {
+      if (!r.respondedAt) return
+      const key = String(typeof r.respondedAt.toMillis === 'function' ? r.respondedAt.toMillis() : r.respondedAt)
+      const g = guests.data.find((x) => x.id === r.guestId)
+      if (!g || g.rsvpRespondedAt === key || synced.current.has(r.id + key)) return
+      synced.current.add(r.id + key)
+      const answer = RSVP.find((x) => x.value === r.rsvp)?.label || r.rsvp
+      updateRecord(ctx, 'guests', g.id, {
+        rsvp: r.rsvp, plusOnes: r.plusOnes || 0, message: r.message || '',
+        dietary: r.dietary || g.dietary || '', arrivalMode: r.arrivalMode || g.arrivalMode || '', travelNumber: r.travelNumber || g.travelNumber || '',
+        arrivalDate: r.arrivalDate || g.arrivalDate || '', arrivalTime: r.arrivalTime || g.arrivalTime || '',
+        pickupRequired: !!r.pickupRequired, rsvpRespondedAt: key,
+      }, { label: `${g.name} replied: ${answer}` }).then(() => toast.info(`${g.name} replied: ${answer}`)).catch(() => synced.current.delete(r.id + key))
+    })
+  }, [rsvps.data, guests.data, w, ctx]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = useMemo(() => {
     const g = guests.data
@@ -88,8 +141,30 @@ export default function EventDetail() {
   const remaining = (Number(e.budget) || 0) - s.spent
   const waVars = { ...eventVars(e, org), status: EVENT_STATUS.find((x) => x.value === e.status)?.label || 'Planning', confirmed: s.yes, invited: s.total }
   const client = contacts.data.find((c) => c.id === e.clientId)
-  const guestRecipient = (g) => ({ id: g.id, name: g.name, phone: g.phone })
-  const openGuestWa = (list, title) => setWa({ recipients: list.map(guestRecipient), templates: TEMPLATES.guest, title, entity: 'guests' })
+  const linkFor = (g, tokens = {}) => { const t = tokens[g.id] || g.rsvpToken; return t ? rsvpUrl(orgId, t) : '' }
+  const guestRecipient = (g, tokens) => ({ id: g.id, name: g.name, phone: g.phone, vars: { link: linkFor(g, tokens) } })
+  const openGuestWa = async (list, title) => {
+    let tokens = {}
+    if (w && list.some((g) => !g.rsvpToken)) {
+      try { tokens = await ensureRsvpLinks(ctx, e, list, org?.name) } catch (err) { toast.error(err) }
+    }
+    setWa({ recipients: list.map((g) => guestRecipient(g, tokens)), templates: TEMPLATES.guest, title, entity: 'guests' })
+  }
+  const createLinks = async () => {
+    setLinking(true)
+    try {
+      const made = await ensureRsvpLinks(ctx, e, guests.data, org?.name)
+      const n = Object.keys(made).length
+      toast.success(n ? `Created ${n} RSVP link${n > 1 ? 's' : ''}` : 'Every guest already has an RSVP link')
+    } catch (err) { toast.error(err) } finally { setLinking(false) }
+  }
+  const copyLink = async (g) => {
+    let url = linkFor(g)
+    if (!url && w) { const t = await ensureRsvpLinks(ctx, e, [g], org?.name); url = linkFor(g, t) }
+    if (!url) return
+    try { await navigator.clipboard.writeText(url); toast.success(`RSVP link for ${g.name} copied`) } catch { window.prompt('Copy this RSVP link', url) }
+  }
+  const moduleData = (rows) => ({ event: e, org, guests: guests.data, vendors: vendors.data, members: members.data, rows })
 
   const quick = async (name, item, patch) => {
     try { await updateRecord(ctx, name, item.id, patch, { log: false }) } catch (err) { toast.error(err) }
@@ -116,11 +191,26 @@ export default function EventDetail() {
 
   const askDelete = (name, item, label) => setConfirm({
     title: `Delete ${label}?`, message: `“${item.name || item.title || item.item}” will be permanently removed.`,
-    run: async () => { await deleteRecord(ctx, name, item.id, item.name || item.title || item.item); setModal(null); toast.success('Deleted') },
+    run: async () => {
+      if (name === 'guests') await deleteGuest(ctx, item)
+      else await deleteRecord(ctx, name, item.id, item.name || item.title || item.item)
+      setModal(null); toast.success('Deleted')
+    },
   })
 
   const guestCols = [
-    { key: 'name', label: 'Guest', render: (g) => <div><p className="font-medium text-slate-900">{g.name}</p><p className="text-xs text-slate-500">{g.email || g.phone || '—'}</p></div> },
+    {
+      key: 'name', label: 'Guest', render: (g) => (
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 font-semibold text-slate-900"><span className="truncate">{g.name}</span>{g.plusOnes > 0 && <span className="shrink-0 text-xs font-bold text-indigo-600">+{g.plusOnes}</span>}</p>
+          <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">
+            {g.rsvpRespondedAt && <span className="shrink-0 rounded bg-emerald-500/10 px-1 text-[10px] font-bold text-emerald-700">REPLIED</span>}
+            {g.pickupRequired && <Icon name="truck" className="h-3 w-3 shrink-0 text-indigo-500" />}
+            <span className="truncate">{[g.group, g.phone || g.email].filter(Boolean).join(' · ') || '—'}</span>
+          </p>
+        </div>
+      ),
+    },
     { key: 'ticketType', label: 'Ticket', hideOnMobile: true, render: (g) => (g.ticketType ? <Badge>{g.ticketType}</Badge> : '—') },
     {
       key: 'rsvp', label: 'RSVP', render: (g) => (w ? (
@@ -139,15 +229,37 @@ export default function EventDetail() {
         </button>
       ),
     },
-    { key: '_wa', label: 'WhatsApp', sortable: false, render: (g) => <WhatsAppButton compact disabled={!g.phone} onClick={() => openGuestWa([g], `WhatsApp ${g.name}`)} /> },
+    {
+      key: '_wa', label: 'Invite', sortable: false, render: (g) => (
+        <span className="inline-flex gap-1.5" onClick={(ev2) => ev2.stopPropagation()}>
+          <button type="button" title={g.rsvpToken ? 'Copy RSVP link' : 'Create & copy RSVP link'} disabled={!g.rsvpToken && !w} onClick={() => copyLink(g)}
+            className={cx('flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-40', g.rsvpToken ? 'border-indigo-500/20 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/20' : 'border-slate-900/10 bg-white/70 text-slate-500 hover:bg-white')}>
+            <Icon name="link" className="h-4 w-4" />
+          </button>
+          <WhatsAppButton compact disabled={!g.phone} onClick={() => openGuestWa([g], `WhatsApp ${g.name}`)} />
+        </span>
+      ),
+    },
   ]
 
   const tabs = [
     { value: 'overview', label: 'Overview' },
-    { value: 'guests', label: 'Guests', count: s.total },
+    { value: 'guests', label: 'Guests & RSVP', count: s.total },
+    { value: 'hospitality', label: 'Hospitality' },
+    { value: 'transport', label: 'Pick-up & Drop', count: trips.data.length },
+    { value: 'crew', label: 'Crew', count: crew.data.length },
+    { value: 'schedule', label: 'Schedule & Tours', count: schedule.data.length },
+    { value: 'production', label: 'Production & Décor', count: production.data.length },
+    { value: 'marketing', label: 'Marketing', count: marketing.data.length },
     { value: 'tasks', label: 'Tasks', count: tasks.data.length },
     { value: 'budget', label: 'Budget', count: expenses.data.length },
   ]
+  const ops = {
+    pickupsOpen: guests.data.filter((g) => g.pickupRequired && g.rsvp !== 'no' && !trips.data.some((t) => t.type === 'pickup' && t.status !== 'cancelled' && (t.guestIds || []).includes(g.id))).length,
+    replied: guests.data.filter((g) => g.rsvpRespondedAt).length,
+    links: guests.data.filter((g) => g.rsvpToken).length,
+    installed: production.data.filter((p) => ['installed', 'returned'].includes(p.status)).length,
+  }
 
   return (
     <div>
@@ -205,7 +317,30 @@ export default function EventDetail() {
               </div>
             )}
           </Card>
-          <div className="space-y-6">
+          <Card className="p-5 xl:col-span-2">
+            <h2 className="font-semibold text-slate-900">Operations</h2>
+            <p className="text-xs text-slate-500">Everything that has to come together for this event</p>
+            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+              {[
+                ['guests', 'users', 'indigo', 'RSVP', `${ops.replied} replied online`, `${ops.links} of ${s.total} have a link`],
+                ['hospitality', 'bed', 'emerald', 'Hospitality', `${guests.data.filter((g) => g.hotel).length} hotel stays`, `${guests.data.filter((g) => g.dietary || g.accessibility).length} special requests`],
+                ['transport', 'truck', 'sky', 'Pick-up & drop', `${trips.data.length} trips`, ops.pickupsOpen ? `${ops.pickupsOpen} pick-ups unassigned` : 'All pick-ups covered'],
+                ['crew', 'users', 'violet', 'Crew', `${crew.data.length} people`, `${new Set(crew.data.map((c) => c.department)).size} teams`],
+                ['schedule', 'clipboard', 'amber', 'Schedule & tours', `${schedule.data.length} items`, `${schedule.data.filter((x) => x.type === 'tour').length} tours`],
+                ['production', 'sparkles', 'rose', 'Production & décor', `${production.data.length} items`, production.data.length ? `${Math.round((ops.installed / production.data.length) * 100)}% installed` : 'Nothing planned'],
+              ].map(([t, icon, tone, title, a, b]) => (
+                <button key={t} type="button" onClick={() => setTab(t)} className="group flex items-start gap-3 rounded-2xl border border-white/80 bg-white/50 p-3 text-left transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-indigo-900/10">
+                  <IconTileSmall icon={icon} tone={tone} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold text-slate-900">{title}</span>
+                    <span className="block truncate text-xs text-slate-600">{a}</span>
+                    <span className={cx('block truncate text-xs', t === 'transport' && ops.pickupsOpen ? 'font-semibold text-rose-600' : 'text-slate-400')}>{b}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
+          <div className="space-y-6 xl:col-start-3 xl:row-start-1 xl:row-span-2">
             <Card className="p-5">
               <h2 className="font-semibold text-slate-900">RSVP breakdown</h2>
               <div className="mt-4 space-y-3">
@@ -235,8 +370,13 @@ export default function EventDetail() {
             <div className="flex flex-wrap gap-2 xl:ml-auto">
               <Button variant="secondary" size="sm" icon="download" onClick={() => downloadCSV(`${e.name}-guests.csv`, filteredGuests, [
                 { label: 'Name', key: 'name' }, { label: 'Email', key: 'email' }, { label: 'Phone', key: 'phone' }, { label: 'Ticket', key: 'ticketType' },
-                { label: 'RSVP', key: 'rsvp' }, { label: 'Checked in', value: (g) => (g.checkedIn ? 'Yes' : 'No') }, { label: 'Notes', key: 'notes' },
+                { label: 'Group', key: 'group' }, { label: 'RSVP', key: 'rsvp' }, { label: '+1s', key: 'plusOnes' }, { label: 'Checked in', value: (g) => (g.checkedIn ? 'Yes' : 'No') },
+                { label: 'Arrival', value: (g) => [g.arrivalDate, g.arrivalTime].filter(Boolean).join(' ') }, { label: 'Arriving by', key: 'arrivalMode' }, { label: 'Travel no.', key: 'travelNumber' },
+                { label: 'Pick-up', value: (g) => (g.pickupRequired ? 'Yes' : '') }, { label: 'Departure', value: (g) => [g.departureDate, g.departureTime].filter(Boolean).join(' ') }, { label: 'Drop', value: (g) => (g.dropRequired ? 'Yes' : '') },
+                { label: 'Hotel', key: 'hotel' }, { label: 'Room', key: 'roomNumber' }, { label: 'Check-in', key: 'checkIn' }, { label: 'Check-out', key: 'checkOut' },
+                { label: 'Dietary', key: 'dietary' }, { label: 'Accessibility', key: 'accessibility' }, { label: 'RSVP link', value: (g) => linkFor(g) }, { label: 'Notes', key: 'notes' },
               ])}>Export</Button>
+              {w && <Button variant="soft" size="sm" icon="link" loading={linking} onClick={createLinks}>RSVP links</Button>}
               <WhatsAppButton label="WhatsApp guests" className="!h-8 !rounded-lg !px-3 !text-xs" disabled={!filteredGuests.some((g) => g.phone)}
                 onClick={() => openGuestWa(filteredGuests.filter((g) => g.phone), `WhatsApp ${filteredGuests.filter((g) => g.phone).length} guests`)} />
               {w && <Button variant="secondary" size="sm" icon="upload" onClick={() => setBulkOpen(true)}>Bulk add</Button>}
@@ -247,6 +387,17 @@ export default function EventDetail() {
             empty={<EmptyState icon="users" title={guests.data.length ? 'No guests match' : 'No guests yet'} description={guests.data.length ? '' : 'Add guests one by one or paste a list with Bulk add.'} />} />
         </Card>
       )}
+
+      {tab === 'hospitality' && (
+        <Hospitality event={e} guests={guests.data} trips={trips.data} canWrite={w}
+          onEditGuest={(g) => setModal({ kind: 'guest', item: g })}
+          onCreateTrip={(values) => { setTripPrefill({ values }); setTab('transport') }} />
+      )}
+      {tab === 'transport' && <EventSection config={transportModule} data={moduleData(trips.data)} prefill={tripPrefill} onPrefillDone={() => setTripPrefill(null)} />}
+      {tab === 'crew' && <EventSection config={crewModule} data={moduleData(crew.data)} />}
+      {tab === 'schedule' && <EventSection config={scheduleModule} data={moduleData(schedule.data)} />}
+      {tab === 'production' && <EventSection config={productionModule} data={moduleData(production.data)} />}
+      {tab === 'marketing' && <EventSection config={marketingModule} data={moduleData(marketing.data)} />}
 
       {tab === 'tasks' && (
         <Card className="overflow-hidden">
@@ -316,7 +467,11 @@ export default function EventDetail() {
       )}
 
       <FormModal open={editing} onClose={() => setEditing(false)} title="Edit event" size="lg" fields={eventFields(contacts.data)} initial={e}
-        onSubmit={async (v) => { await updateRecord(ctx, 'events', id, withClientName(v, contacts.data)); toast.success('Event updated') }} />
+        onSubmit={async (v) => {
+          await updateRecord(ctx, 'events', id, withClientName(v, contacts.data))
+          if (guests.data.some((g) => g.rsvpToken)) await refreshRsvpLinks(ctx, { ...e, ...v, id }, guests.data, org?.name).catch(() => {})
+          toast.success('Event updated')
+        }} />
 
       <FormModal open={!!modal} onClose={() => setModal(null)} readOnly={!w}
         title={modal ? `${modal.item ? (w ? 'Edit' : 'View') : 'Add'} ${modal.kind}` : ''}
@@ -331,7 +486,7 @@ export default function EventDetail() {
 
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title} message={confirm?.message} onConfirm={async () => { await confirm.run() }} />
       <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete this event?"
-        message={`“${e.name}” and all of its ${s.total} guests, ${tasks.data.length} tasks and ${expenses.data.length} expenses will be permanently deleted. This cannot be undone.`}
+        message={`“${e.name}” will be permanently deleted together with its ${s.total} guests and RSVP links, ${trips.data.length} trips, ${crew.data.length} crew, ${schedule.data.length} schedule items, ${production.data.length} production items, ${marketing.data.length} campaigns, ${tasks.data.length} tasks and ${expenses.data.length} expenses. This cannot be undone.`}
         onConfirm={async () => { await deleteEventCascade(ctx, id, e.name); toast.success('Event deleted'); nav('/events') }} />
     </div>
   )
@@ -355,3 +510,8 @@ function BulkGuests({ open, onClose, onImport }) {
   )
 }
 
+
+function IconTileSmall({ icon, tone }) {
+  const g = { indigo: 'from-indigo-500 to-violet-600', emerald: 'from-emerald-400 to-teal-600', sky: 'from-sky-400 to-blue-600', violet: 'from-violet-500 to-fuchsia-500', amber: 'from-amber-400 to-orange-500', rose: 'from-rose-500 to-pink-600' }[tone]
+  return <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ${g}`}><Icon name={icon} className="h-4.5 w-4.5" /></span>
+}

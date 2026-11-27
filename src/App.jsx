@@ -7,6 +7,7 @@ import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
 import ResetPassword from './pages/auth/ResetPassword'
 import Onboarding from './pages/Onboarding'
+import PublicRsvp from './pages/PublicRsvp'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Events = lazy(() => import('./pages/Events'))
@@ -18,6 +19,7 @@ const Vendors = lazy(() => import('./pages/Vendors'))
 const Tasks = lazy(() => import('./pages/Tasks'))
 const Team = lazy(() => import('./pages/Team'))
 const Settings = lazy(() => import('./pages/Settings'))
+const Logistics = lazy(() => import('./pages/Logistics'))
 
 function PublicOnly({ children }) {
   const { user, loading } = useAuth()
@@ -50,6 +52,7 @@ export default function App() {
             <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
             <Route path="/signup" element={<PublicOnly><Signup /></PublicOnly>} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/rsvp/:orgId/:token" element={<PublicRsvp />} />
             <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
             <Route element={<RequireOrg><Layout /></RequireOrg>}>
               <Route index element={<Suspense fallback={<PageLoader />}><Dashboard /></Suspense>} />
@@ -60,6 +63,7 @@ export default function App() {
               <Route path="contacts" element={<Suspense fallback={<PageLoader />}><Contacts /></Suspense>} />
               <Route path="vendors" element={<Suspense fallback={<PageLoader />}><Vendors /></Suspense>} />
               <Route path="tasks" element={<Suspense fallback={<PageLoader />}><Tasks /></Suspense>} />
+              <Route path="logistics" element={<Suspense fallback={<PageLoader />}><Logistics /></Suspense>} />
               <Route path="team" element={<Suspense fallback={<PageLoader />}><Team /></Suspense>} />
               <Route path="settings" element={<Suspense fallback={<PageLoader />}><Settings /></Suspense>} />
             </Route>

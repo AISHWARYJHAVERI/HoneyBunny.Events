@@ -71,10 +71,59 @@ service cloud.firestore {
         && optStr(d, 'notes', 5000);
     }
     function validGuest(d) {
-      return d.keys().hasOnly(['eventId', 'name', 'email', 'phone', 'rsvp', 'ticketType', 'checkedIn', 'notes'].concat(meta()))
+      return d.keys().hasOnly(['eventId', 'name', 'email', 'phone', 'rsvp', 'ticketType', 'checkedIn', 'notes',
+            'group', 'plusOnes', 'dietary', 'accessibility', 'message', 'hotel', 'roomNumber', 'checkIn', 'checkOut',
+            'arrivalDate', 'arrivalTime', 'arrivalMode', 'travelNumber', 'departureDate', 'departureTime',
+            'pickupRequired', 'dropRequired', 'rsvpToken', 'rsvpRespondedAt'].concat(meta()))
         && reqStr(d, 'eventId', 500) && reqStr(d, 'name', 500) && optStr(d, 'email', 500) && optStr(d, 'phone', 500)
         && optEnum(d, 'rsvp', ['pending', 'yes', 'maybe', 'no']) && optStr(d, 'ticketType', 500)
-        && optBool(d, 'checkedIn') && optStr(d, 'notes', 5000);
+        && optBool(d, 'checkedIn') && optStr(d, 'notes', 5000)
+        && optStr(d, 'group', 500) && optNum(d, 'plusOnes') && optStr(d, 'dietary', 500) && optStr(d, 'accessibility', 500)
+        && optStr(d, 'message', 5000) && optStr(d, 'hotel', 500) && optStr(d, 'roomNumber', 500)
+        && optStr(d, 'checkIn', 30) && optStr(d, 'checkOut', 30) && optStr(d, 'arrivalDate', 30) && optStr(d, 'arrivalTime', 500)
+        && optEnum(d, 'arrivalMode', ['', 'flight', 'train', 'car', 'bus', 'other']) && optStr(d, 'travelNumber', 500)
+        && optStr(d, 'departureDate', 30) && optStr(d, 'departureTime', 500)
+        && optBool(d, 'pickupRequired') && optBool(d, 'dropRequired') && optStr(d, 'rsvpToken', 64) && optStr(d, 'rsvpRespondedAt', 500);
+    }
+    function validTrip(d) {
+      return d.keys().hasOnly(['eventId', 'type', 'dateTime', 'from', 'to', 'vehicle', 'vehicleNumber', 'driverName', 'driverPhone',
+            'capacity', 'guestIds', 'guestNames', 'status', 'cost', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && optEnum(d, 'type', ['pickup', 'drop', 'transfer', 'tour'])
+        && optStr(d, 'dateTime', 30) && optStr(d, 'from', 500) && optStr(d, 'to', 500) && optStr(d, 'vehicle', 500)
+        && optStr(d, 'vehicleNumber', 500) && optStr(d, 'driverName', 500) && optStr(d, 'driverPhone', 500) && optNum(d, 'capacity')
+        && (!('guestIds' in d) || (d.guestIds is list && d.guestIds.size() <= 100)) && optStr(d, 'guestNames', 5000)
+        && optEnum(d, 'status', ['scheduled', 'dispatched', 'en_route', 'completed', 'cancelled'])
+        && optNum(d, 'cost') && optStr(d, 'notes', 5000);
+    }
+    function validCrew(d) {
+      return d.keys().hasOnly(['eventId', 'name', 'phone', 'email', 'department', 'role', 'callTime', 'endTime', 'location', 'status', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'name', 500) && optStr(d, 'phone', 500) && optStr(d, 'email', 500)
+        && optEnum(d, 'department', ['management', 'production', 'hospitality', 'logistics', 'decor', 'marketing', 'security', 'catering', 'av', 'other'])
+        && optStr(d, 'role', 500) && optStr(d, 'callTime', 30) && optStr(d, 'endTime', 30) && optStr(d, 'location', 500)
+        && optEnum(d, 'status', ['invited', 'confirmed', 'on_site', 'off_duty']) && optStr(d, 'notes', 5000);
+    }
+    function validSchedule(d) {
+      return d.keys().hasOnly(['eventId', 'title', 'type', 'date', 'startTime', 'endTime', 'location', 'owner', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'title', 500)
+        && optEnum(d, 'type', ['session', 'ceremony', 'meal', 'travel', 'tour', 'setup', 'rehearsal', 'break', 'other'])
+        && optStr(d, 'date', 30) && optStr(d, 'startTime', 500) && optStr(d, 'endTime', 500) && optStr(d, 'location', 500)
+        && optStr(d, 'owner', 500) && optStr(d, 'notes', 5000);
+    }
+    function validProduction(d) {
+      return d.keys().hasOnly(['eventId', 'item', 'category', 'quantity', 'area', 'vendorId', 'vendorName', 'dueDate', 'status', 'cost', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'item', 500)
+        && optEnum(d, 'category', ['decor', 'stage', 'lighting', 'sound', 'florals', 'signage', 'furniture', 'printing', 'other'])
+        && optNum(d, 'quantity') && optStr(d, 'area', 500) && optStr(d, 'vendorId', 500) && optStr(d, 'vendorName', 500)
+        && optStr(d, 'dueDate', 30) && optEnum(d, 'status', ['planned', 'ordered', 'delivered', 'installed', 'returned'])
+        && optNum(d, 'cost') && optStr(d, 'notes', 5000);
+    }
+    function validMarketing(d) {
+      return d.keys().hasOnly(['eventId', 'title', 'channel', 'status', 'launchDate', 'owner', 'budget', 'target', 'link', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'title', 500)
+        && optEnum(d, 'channel', ['social', 'email', 'whatsapp', 'print', 'pr', 'influencer', 'ads', 'website', 'other'])
+        && optEnum(d, 'status', ['idea', 'planned', 'scheduled', 'live', 'done'])
+        && optStr(d, 'launchDate', 30) && optStr(d, 'owner', 500) && optNum(d, 'budget') && optNum(d, 'target')
+        && optStr(d, 'link', 500) && optStr(d, 'notes', 5000);
     }
     function validExpense(d) {
       return d.keys().hasOnly(['eventId', 'item', 'category', 'vendorId', 'vendorName', 'amount', 'paid', 'dueDate', 'notes'].concat(meta()))
@@ -207,6 +256,78 @@ service cloud.firestore {
         allow update: if canWrite(orgId) && validGuest(request.resource.data) && updateMeta(request.resource.data);
         allow delete: if canDelete(orgId);
       }
+      match /transport/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validTrip(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validTrip(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /crew/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validCrew(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validCrew(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /schedule/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validSchedule(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validSchedule(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /production/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validProduction(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validProduction(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /marketing/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validMarketing(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validMarketing(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+
+      // Public RSVP invitations. The doc ID is an unguessable token that is only
+      // shared with the guest. Anyone holding the link can read that one doc and
+      // answer it; nobody outside the org can list them or touch other fields.
+      match /rsvp/{token} {
+        function snapshotKeys() { return ['guestName', 'eventName', 'eventDate', 'venue', 'address', 'orgName']; }
+        function responseKeys() {
+          return ['rsvp', 'plusOnes', 'dietary', 'message', 'arrivalDate', 'arrivalTime', 'arrivalMode', 'travelNumber', 'pickupRequired', 'respondedAt'];
+        }
+        function validSnapshot(d) {
+          return optStr(d, 'guestName', 200) && optStr(d, 'eventName', 200) && optStr(d, 'eventDate', 30)
+            && optStr(d, 'venue', 200) && optStr(d, 'address', 500) && optStr(d, 'orgName', 100);
+        }
+        function validResponse(d) {
+          return d.rsvp in ['pending', 'yes', 'maybe', 'no']
+            && d.plusOnes is number && d.plusOnes >= 0 && d.plusOnes <= 20
+            && optStr(d, 'dietary', 500) && optStr(d, 'message', 1000) && optStr(d, 'arrivalDate', 30)
+            && optStr(d, 'arrivalTime', 30) && optEnum(d, 'arrivalMode', ['', 'flight', 'train', 'car', 'bus', 'other'])
+            && optStr(d, 'travelNumber', 100) && d.pickupRequired is bool;
+        }
+
+        allow get: if true;
+        allow list: if isMember(orgId);
+        allow create: if canWrite(orgId)
+          && token.matches('^[A-Za-z0-9_-]{20,64}$')
+          && request.resource.data.keys().hasOnly(['eventId', 'guestId', 'createdAt', 'createdBy'].concat(snapshotKeys()).concat(responseKeys()))
+          && reqStr(request.resource.data, 'eventId', 500) && reqStr(request.resource.data, 'guestId', 500)
+          && request.resource.data.createdBy == uid() && request.resource.data.createdAt == request.time
+          && request.resource.data.respondedAt == null
+          && validSnapshot(request.resource.data) && validResponse(request.resource.data);
+        allow update: if
+          // the guest answers (no sign-in needed)
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(responseKeys())
+            && request.resource.data.respondedAt == request.time
+            && validResponse(request.resource.data))
+          // staff refresh the event details shown on the page
+          || (canWrite(orgId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(snapshotKeys())
+            && validSnapshot(request.resource.data));
+        allow delete: if canWrite(orgId);
+      }
+
       match /expenses/{id} {
         allow read: if isMember(orgId);
         allow create: if canWrite(orgId) && validExpense(request.resource.data) && createMeta(request.resource.data);

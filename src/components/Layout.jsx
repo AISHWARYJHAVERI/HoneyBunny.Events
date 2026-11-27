@@ -10,6 +10,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: 'home', end: true },
   { to: '/events', label: 'Events', icon: 'ticket' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
+  { to: '/logistics', label: 'Logistics', icon: 'truck' },
   { to: '/pipeline', label: 'Pipeline', icon: 'funnel' },
   { to: '/contacts', label: 'Contacts', icon: 'users' },
   { to: '/vendors', label: 'Vendors', icon: 'briefcase' },
@@ -22,7 +23,7 @@ const NAV2 = [
 const BOTTOM = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/events', label: 'Events', icon: 'ticket' },
-  { to: '/pipeline', label: 'Pipeline', icon: 'funnel' },
+  { to: '/logistics', label: 'Logistics', icon: 'truck' },
   { to: '/tasks', label: 'Tasks', icon: 'checkCircle' },
 ]
 

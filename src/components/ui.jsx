@@ -59,9 +59,9 @@ export function PageLoader({ label = 'Loading…' }) {
 /* ---------- Form controls ---------- */
 const inputBase = 'block w-full rounded-xl border border-slate-900/10 bg-white/70 px-3.5 py-2.5 text-sm text-slate-900 shadow-[inset_0_1px_2px_rgb(15_23_42/0.06)] backdrop-blur placeholder:text-slate-400 transition focus:border-indigo-400 focus:bg-white/95 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-white/35 disabled:text-slate-500'
 
-export function Field({ label, hint, error, required, children, className }) {
+export function Field({ label, hint, error, required, children, className, as: Tag = 'label' }) {
   return (
-    <label className={cx('block', className)}>
+    <Tag className={cx('block', className)}>
       {label && (
         <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">
           {label}{required && <span className="text-rose-500"> *</span>}
@@ -69,7 +69,7 @@ export function Field({ label, hint, error, required, children, className }) {
       )}
       {children}
       {error ? <span className="mt-1.5 block text-xs font-medium text-rose-600">{error}</span> : hint ? <span className="mt-1.5 block text-xs text-slate-500">{hint}</span> : null}
-    </label>
+    </Tag>
   )
 }
 export function Input({ className, ...p }) { return <input className={cx(inputBase, className)} {...p} /> }

@@ -39,6 +39,7 @@ export function eventVars(e, org) {
 
 export const TEMPLATES = {
   guest: [
+    { id: 'rsvpLink', label: 'Invitation with RSVP link', text: 'Hi {name}! 🎉\n\nYou are invited to *{event}*.\n📅 {date}\n📍 {venue}{address}\n\nPlease confirm your attendance (and let us know about travel, pick-up or dietary needs) here:\n{link}\n\n— {org}' },
     { id: 'invite', label: 'Invitation', text: 'Hi {name}! 🎉\n\nYou are invited to *{event}*.\n📅 {date}\n📍 {venue}{address}\n\nPlease reply *YES*, *NO* or *MAYBE* to confirm your attendance.\n\n— {org}' },
     { id: 'rsvp', label: 'RSVP reminder', text: 'Hi {name}, a friendly reminder to confirm your attendance for *{event}* on {date}.\n\nJust reply *YES* or *NO*. Thank you! 🙏\n\n— {org}' },
     { id: 'reminder', label: 'Event reminder', text: 'Hi {name}, see you soon at *{event}*! ✨\n\n📅 {date}\n📍 {venue}{address}\n\nPlease show this message at check-in.\n\n— {org}' },
@@ -57,6 +58,18 @@ export const TEMPLATES = {
     { id: 'followup', label: 'Follow-up', text: 'Hi {name}, thank you for your interest in {org} for *{title}*{eventDate}. Could we schedule a quick call to discuss the details and your budget?\n\n— {sender}' },
     { id: 'proposal', label: 'Proposal sent', text: 'Hi {name}, we have shared our proposal for *{title}*. Happy to walk you through it or adjust anything — just reply here.\n\n— {sender}, {org}' },
     { id: 'won', label: 'Booking confirmed', text: 'Hi {name}, great news — *{title}* is confirmed! 🎉 We will be in touch shortly with the next steps.\n\n— {sender}, {org}' },
+  ],
+  driver: [
+    { id: 'tripSheet', label: 'Trip sheet for driver', text: 'Hi {name}, trip details for *{event}*:\n\n🚘 {tripType}\n🕒 {when}\n📍 From: {from}\n🏁 To: {to}\n🚙 Vehicle: {vehicle}\n\n👥 Guests ({count}):\n{guestList}\n\nPlease confirm you have received this. Thank you!\n— {org}' },
+    { id: 'reminder', label: 'Reminder to driver', text: 'Hi {name}, reminder: {tripType} for *{event}* at {when}, from {from} to {to}. Please be there 15 minutes early. — {org}' },
+  ],
+  tripGuest: [
+    { id: 'confirm', label: 'Pick-up / drop confirmation', text: 'Hi {name}, your {tripType} for *{event}* is confirmed. 🚘\n\n🕒 {when}\n📍 From: {from}\n🏁 To: {to}\n👤 Driver: {driver} {driverPhone}\n🚙 Vehicle: {vehicle}\n\nSee you soon!\n— {org}' },
+    { id: 'delay', label: 'Change / delay notice', text: 'Hi {name}, a quick update on your {tripType} for *{event}*: new time {when}, from {from}. Driver: {driver} {driverPhone}. Sorry for any inconvenience! — {org}' },
+  ],
+  crew: [
+    { id: 'callSheet', label: 'Call sheet', text: 'Hi {name}, you are on the *{department}* team for *{event}* as {role}.\n\n⏰ Call time: {callTime}\n📍 Report to: {location}\n📅 Event: {date}, {venue}\n\nPlease confirm. Thanks!\n— {org}' },
+    { id: 'update', label: 'Crew update', text: 'Hi {name}, update for the *{event}* crew: ' },
   ],
   vendor: [
     { id: 'booking', label: 'Booking request', text: 'Hi {name}, this is {sender} from {org}. We would like to check your availability for an upcoming event. Could you share your rates and availability?' },

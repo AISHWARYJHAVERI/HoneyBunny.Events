@@ -3,7 +3,7 @@ import {
   collection, doc, onSnapshot, orderBy, query, where, serverTimestamp, writeBatch, getDocs, limit as qLimit,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { FIELDS, NUMBER_FIELDS, BOOL_FIELDS, LONG_FIELDS, LABEL_FIELD } from './schema'
+import { FIELDS, NUMBER_FIELDS, BOOL_FIELDS, LONG_FIELDS, LIST_FIELDS, LABEL_FIELD, EVENT_CHILDREN, TRIP_TYPES } from './schema'
 import { tsToDate } from './format'
 
 function sortValue(v) {
@@ -68,9 +68,16 @@ export function clean(name, data) {
       const n = Number(v)
       out[k] = Number.isFinite(n) && n >= 0 ? Math.min(n, 999999999999) : 0
     } else if (BOOL_FIELDS.has(k)) out[k] = !!v
+    else if (LIST_FIELDS.has(k)) out[k] = (Array.isArray(v) ? v : []).map((x) => String(x).slice(0, 100)).filter(Boolean).slice(0, 100)
     else out[k] = String(v ?? '').trim().slice(0, LONG_FIELDS.has(k) ? 5000 : k.endsWith('Date') ? 30 : 500)
   }
   return out
+}
+
+/** Human-readable label for the audit log. */
+export function labelOf(name, p) {
+  if (name === 'transport') return `${TRIP_TYPES.find((t) => t.value === p.type)?.label || 'Trip'}${p.from || p.to ? `: ${p.from || '?'} → ${p.to || '?'}` : ''}`
+  return p[LABEL_FIELD[name]]
 }
 
 function activity(batch, ctx, action, entity, entityId, label) {
@@ -92,7 +99,7 @@ export async function createRecord(ctx, name, data) {
   const ref = doc(collection(db, 'orgs', ctx.orgId, name))
   const payload = clean(name, data)
   batch.set(ref, { ...payload, createdAt: serverTimestamp(), createdBy: ctx.uid, updatedAt: serverTimestamp(), updatedBy: ctx.uid })
-  activity(batch, ctx, 'created', name, ref.id, payload[LABEL_FIELD[name]])
+  activity(batch, ctx, 'created', name, ref.id, labelOf(name, payload))
   await batch.commit()
   return ref.id
 }
@@ -113,7 +120,7 @@ export async function updateRecord(ctx, name, id, data, { log = true, label } = 
   const batch = writeBatch(db)
   const payload = clean(name, data)
   batch.update(doc(db, 'orgs', ctx.orgId, name, id), { ...payload, updatedAt: serverTimestamp(), updatedBy: ctx.uid })
-  if (log) activity(batch, ctx, 'updated', name, id, label ?? payload[LABEL_FIELD[name]])
+  if (log) activity(batch, ctx, 'updated', name, id, label ?? labelOf(name, payload))
   await batch.commit()
 }
 
@@ -124,10 +131,10 @@ export async function deleteRecord(ctx, name, id, label) {
   await batch.commit()
 }
 
-/** Delete an event together with its guests, tasks and expenses. */
+/** Delete an event together with everything that belongs to it. */
 export async function deleteEventCascade(ctx, eventId, label) {
   const refs = []
-  for (const sub of ['guests', 'tasks', 'expenses']) {
+  for (const sub of EVENT_CHILDREN) {
     const snap = await getDocs(query(collection(db, 'orgs', ctx.orgId, sub), where('eventId', '==', eventId)))
     snap.forEach((d) => refs.push(d.ref))
   }
@@ -137,6 +144,65 @@ export async function deleteEventCascade(ctx, eventId, label) {
     await batch.commit()
   }
   await deleteRecord(ctx, 'events', eventId, label)
+}
+
+/* ---------- RSVP links ---------- */
+export function newRsvpToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18))
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+export const rsvpUrl = (orgId, token) => `${window.location.origin}/rsvp/${orgId}/${token}`
+
+function rsvpSnapshot(guest, ev, orgName) {
+  return {
+    guestName: String(guest.name || '').slice(0, 200), eventName: String(ev.name || '').slice(0, 200),
+    eventDate: String(ev.startDate || '').slice(0, 30), venue: String(ev.venue || '').slice(0, 200),
+    address: String(ev.address || '').slice(0, 500), orgName: String(orgName || '').slice(0, 100),
+  }
+}
+
+/**
+ * Create public RSVP links for guests that don't have one yet.
+ * Each link is an unguessable token doc at orgs/{orgId}/rsvp/{token} holding a
+ * snapshot of event details; the guest doc keeps the token so staff can share it.
+ */
+export async function ensureRsvpLinks(ctx, ev, guests, orgName) {
+  const missing = guests.filter((g) => !g.rsvpToken)
+  const tokens = {}
+  for (let i = 0; i < missing.length; i += 200) {
+    const batch = writeBatch(db)
+    missing.slice(i, i + 200).forEach((g) => {
+      const token = newRsvpToken()
+      tokens[g.id] = token
+      batch.set(doc(db, 'orgs', ctx.orgId, 'rsvp', token), {
+        eventId: ev.id, guestId: g.id, ...rsvpSnapshot(g, ev, orgName),
+        rsvp: g.rsvp || 'pending', plusOnes: Number(g.plusOnes) || 0, dietary: '', message: '',
+        arrivalDate: '', arrivalTime: '', arrivalMode: '', travelNumber: '', pickupRequired: false,
+        respondedAt: null, createdAt: serverTimestamp(), createdBy: ctx.uid,
+      })
+      batch.update(doc(db, 'orgs', ctx.orgId, 'guests', g.id), { rsvpToken: token, updatedAt: serverTimestamp(), updatedBy: ctx.uid })
+    })
+    await batch.commit()
+  }
+  return tokens
+}
+
+/** Refresh the event details shown on existing RSVP pages (after editing the event). */
+export async function refreshRsvpLinks(ctx, ev, guests, orgName) {
+  const withLinks = guests.filter((g) => g.rsvpToken)
+  for (let i = 0; i < withLinks.length; i += 400) {
+    const batch = writeBatch(db)
+    withLinks.slice(i, i + 400).forEach((g) => batch.update(doc(db, 'orgs', ctx.orgId, 'rsvp', g.rsvpToken), rsvpSnapshot(g, ev, orgName)))
+    await batch.commit()
+  }
+}
+
+export async function deleteGuest(ctx, guest) {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'orgs', ctx.orgId, 'guests', guest.id))
+  if (guest.rsvpToken) batch.delete(doc(db, 'orgs', ctx.orgId, 'rsvp', guest.rsvpToken))
+  activity(batch, ctx, 'deleted', 'guests', guest.id, guest.name)
+  await batch.commit()
 }
 
 export const isUpcoming = (dateStr) => {

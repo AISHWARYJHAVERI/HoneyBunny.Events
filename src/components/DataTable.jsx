@@ -27,11 +27,11 @@ export default function DataTable({ columns, rows, onRowClick, empty, initialSor
 
   return (
     <div>
-      {/* Phones */}
-      <ul className="divide-y divide-slate-900/[0.06] md:hidden">
+      {/* Phones, tablets & laptops: cards (two columns from md) */}
+      <ul className="grid md:grid-cols-2 xl:hidden">
         {view.map((r) => (
           <li key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined}
-            className={cx('px-4 py-3.5', onRowClick && 'cursor-pointer active:bg-white/60')}>
+            className={cx('min-w-0 border-b border-slate-900/[0.06] px-4 py-3.5 md:odd:border-r', onRowClick && 'cursor-pointer transition hover:bg-white/50 active:bg-white/60')}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">{cell(head, r)}</div>
               {onRowClick && <Icon name="chevronRight" className="mt-1 h-4 w-4 shrink-0 text-slate-400" />}
@@ -41,7 +41,7 @@ export default function DataTable({ columns, rows, onRowClick, empty, initialSor
                 {mobileRest.map((c) => (
                   <div key={c.key} className="min-w-0">
                     <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</dt>
-                    <dd className="mt-0.5 truncate text-sm text-slate-700">{cell(c, r)}</dd>
+                    <dd className={cx('mt-0.5 text-sm text-slate-700', c.wrap ? 'break-words [&_.truncate]:whitespace-normal' : 'truncate')}>{cell(c, r)}</dd>
                   </div>
                 ))}
               </dl>
@@ -50,8 +50,8 @@ export default function DataTable({ columns, rows, onRowClick, empty, initialSor
         ))}
       </ul>
 
-      {/* Tablet & desktop */}
-      <div className="scroll-thin hidden overflow-x-auto md:block">
+      {/* Wide screens: sortable table */}
+      <div className="scroll-thin hidden overflow-x-auto xl:block">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-slate-900/[0.06] bg-white/30">
@@ -70,7 +70,7 @@ export default function DataTable({ columns, rows, onRowClick, empty, initialSor
             {view.map((r) => (
               <tr key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx('transition-colors', onRowClick && 'cursor-pointer hover:bg-white/55')}>
                 {columns.map((c) => (
-                  <td key={c.key} className={cx('whitespace-nowrap px-4 py-3 text-slate-700', c.className)}>{cell(c, r)}</td>
+                  <td key={c.key} className={cx('px-4 py-3 text-slate-700', c.wrap ? 'min-w-[9rem] max-w-[15rem] whitespace-normal [&_.truncate]:whitespace-normal' : 'whitespace-nowrap', c.className)}>{cell(c, r)}</td>
                 ))}
               </tr>
             ))}

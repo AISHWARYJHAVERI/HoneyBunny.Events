@@ -62,19 +62,62 @@ export const LEAD_SOURCES = opts(['Website', 'Referral', 'Social media', 'Email'
 export const TICKET_TYPES = opts(['General', 'VIP', 'Speaker', 'Staff', 'Press', 'Sponsor'])
 export const CURRENCIES = opts(['USD', 'EUR', 'GBP', 'INR', 'AUD', 'CAD', 'AED', 'SGD', 'JPY'])
 
+/* ---------- Operations modules ---------- */
+const o = (value, label, color) => ({ value, label, color })
+export const GUEST_GROUPS = opts(['Family', 'Friends', 'VIP', 'Speaker', 'Sponsor', 'Media', 'Staff', 'Corporate', 'Other'])
+export const ARRIVAL_MODES = [o('flight', 'Flight'), o('train', 'Train'), o('car', 'Car / self'), o('bus', 'Bus'), o('other', 'Other')]
+
+export const TRIP_TYPES = [o('pickup', 'Pick-up', 'emerald'), o('drop', 'Drop', 'blue'), o('transfer', 'Transfer', 'violet'), o('tour', 'Tour', 'amber')]
+export const TRIP_STATUS = [o('scheduled', 'Scheduled', 'slate'), o('dispatched', 'Driver assigned', 'blue'), o('en_route', 'On the way', 'amber'), o('completed', 'Completed', 'emerald'), o('cancelled', 'Cancelled', 'rose')]
+
+export const DEPARTMENTS = [
+  o('management', 'Management', 'indigo'), o('production', 'Production', 'violet'), o('hospitality', 'Hospitality', 'emerald'),
+  o('logistics', 'Logistics', 'blue'), o('decor', 'Décor', 'rose'), o('marketing', 'Marketing', 'amber'),
+  o('security', 'Security', 'slate'), o('catering', 'Catering', 'amber'), o('av', 'AV / Tech', 'blue'), o('other', 'Other', 'slate'),
+]
+export const CREW_STATUS = [o('invited', 'Invited', 'slate'), o('confirmed', 'Confirmed', 'blue'), o('on_site', 'On site', 'emerald'), o('off_duty', 'Off duty', 'rose')]
+
+export const SCHEDULE_TYPES = [
+  o('session', 'Session', 'indigo'), o('ceremony', 'Ceremony', 'violet'), o('meal', 'Meal', 'amber'), o('travel', 'Travel', 'blue'),
+  o('tour', 'Tour / excursion', 'emerald'), o('setup', 'Setup', 'slate'), o('rehearsal', 'Rehearsal', 'rose'), o('break', 'Break', 'slate'), o('other', 'Other', 'slate'),
+]
+
+export const PRODUCTION_CATEGORIES = [
+  o('decor', 'Décor', 'rose'), o('stage', 'Stage', 'violet'), o('lighting', 'Lighting', 'amber'), o('sound', 'Sound', 'blue'), o('florals', 'Florals', 'emerald'),
+  o('signage', 'Signage', 'indigo'), o('furniture', 'Furniture', 'slate'), o('printing', 'Printing', 'slate'), o('other', 'Other', 'slate'),
+]
+export const PRODUCTION_STATUS = [o('planned', 'Planned', 'slate'), o('ordered', 'Ordered', 'blue'), o('delivered', 'Delivered', 'amber'), o('installed', 'Installed', 'emerald'), o('returned', 'Returned', 'violet')]
+
+export const MARKETING_CHANNELS = [
+  o('social', 'Social media', 'violet'), o('email', 'Email', 'blue'), o('whatsapp', 'WhatsApp', 'emerald'), o('print', 'Print', 'slate'), o('pr', 'PR / media', 'indigo'),
+  o('influencer', 'Influencer', 'rose'), o('ads', 'Paid ads', 'amber'), o('website', 'Website', 'blue'), o('other', 'Other', 'slate'),
+]
+export const MARKETING_STATUS = [o('idea', 'Idea', 'slate'), o('planned', 'Planned', 'blue'), o('scheduled', 'Scheduled', 'violet'), o('live', 'Live', 'emerald'), o('done', 'Done', 'slate')]
+
+export const GUEST_EXTRA = ['group', 'plusOnes', 'dietary', 'accessibility', 'message', 'hotel', 'roomNumber', 'checkIn', 'checkOut',
+  'arrivalDate', 'arrivalTime', 'arrivalMode', 'travelNumber', 'departureDate', 'departureTime', 'pickupRequired', 'dropRequired', 'rsvpToken', 'rsvpRespondedAt']
+
 export const FIELDS = {
   events: ['name', 'type', 'status', 'startDate', 'endDate', 'venue', 'address', 'capacity', 'budget', 'clientId', 'clientName', 'description'],
   contacts: ['name', 'email', 'phone', 'company', 'type', 'notes'],
   vendors: ['name', 'category', 'contactName', 'email', 'phone', 'website', 'rating', 'notes'],
   leads: ['title', 'contactName', 'email', 'phone', 'eventType', 'eventDate', 'guests', 'value', 'stage', 'source', 'notes'],
   tasks: ['title', 'eventId', 'eventName', 'assigneeId', 'assigneeName', 'dueDate', 'priority', 'status', 'notes'],
-  guests: ['eventId', 'name', 'email', 'phone', 'rsvp', 'ticketType', 'checkedIn', 'notes'],
+  guests: ['eventId', 'name', 'email', 'phone', 'rsvp', 'ticketType', 'checkedIn', 'notes', ...GUEST_EXTRA],
+  transport: ['eventId', 'type', 'dateTime', 'from', 'to', 'vehicle', 'vehicleNumber', 'driverName', 'driverPhone', 'capacity', 'guestIds', 'guestNames', 'status', 'cost', 'notes'],
+  crew: ['eventId', 'name', 'phone', 'email', 'department', 'role', 'callTime', 'endTime', 'location', 'status', 'notes'],
+  schedule: ['eventId', 'title', 'type', 'date', 'startTime', 'endTime', 'location', 'owner', 'notes'],
+  production: ['eventId', 'item', 'category', 'quantity', 'area', 'vendorId', 'vendorName', 'dueDate', 'status', 'cost', 'notes'],
+  marketing: ['eventId', 'title', 'channel', 'status', 'launchDate', 'owner', 'budget', 'target', 'link', 'notes'],
   expenses: ['eventId', 'item', 'category', 'vendorId', 'vendorName', 'amount', 'paid', 'dueDate', 'notes'],
 }
-export const NUMBER_FIELDS = new Set(['capacity', 'budget', 'rating', 'guests', 'value', 'amount'])
-export const BOOL_FIELDS = new Set(['checkedIn', 'paid'])
-export const LONG_FIELDS = new Set(['notes', 'description'])
+export const NUMBER_FIELDS = new Set(['capacity', 'budget', 'rating', 'guests', 'value', 'amount', 'plusOnes', 'cost', 'quantity', 'target'])
+export const BOOL_FIELDS = new Set(['checkedIn', 'paid', 'pickupRequired', 'dropRequired'])
+export const LIST_FIELDS = new Set(['guestIds'])
+export const LONG_FIELDS = new Set(['notes', 'description', 'guestNames', 'message'])
 
-export const LABEL_FIELD = { events: 'name', contacts: 'name', vendors: 'name', leads: 'title', tasks: 'title', guests: 'name', expenses: 'item' }
+export const LABEL_FIELD = { events: 'name', contacts: 'name', vendors: 'name', leads: 'title', tasks: 'title', guests: 'name', expenses: 'item', transport: 'to', crew: 'name', schedule: 'title', production: 'item', marketing: 'title' }
+/** Sub-collections that belong to an event (deleted together with it). */
+export const EVENT_CHILDREN = ['guests', 'tasks', 'expenses', 'transport', 'crew', 'schedule', 'production', 'marketing', 'rsvp']
 
 export const optionOf = (list, value) => list.find((o) => o.value === value)

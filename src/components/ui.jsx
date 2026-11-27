@@ -275,6 +275,20 @@ export function Segmented({ options, value, onChange }) {
   )
 }
 
+/** Accessible on/off switch with a label and optional count. */
+export function Toggle({ checked, onChange, label, count, title }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} title={title} onClick={() => onChange(!checked)}
+      className="glass inline-flex h-10 shrink-0 items-center gap-2.5 rounded-xl pl-2.5 pr-3 text-sm font-semibold text-slate-700 transition hover:bg-white/80">
+      <span className={cx('relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors', checked ? 'bg-gradient-to-r from-indigo-500 to-violet-600 shadow-glow' : 'bg-slate-900/15')}>
+        <span className={cx('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[18px]' : 'translate-x-0.5')} />
+      </span>
+      {label}
+      {count !== undefined && <span className={cx('rounded-full px-1.5 py-0.5 text-[11px] font-bold', checked ? 'bg-violet-500/15 text-violet-700' : 'bg-slate-900/[0.06] text-slate-500')}>{count}</span>}
+    </button>
+  )
+}
+
 /** Toolbar row for search + filters that stacks nicely on phones. */
 export function Toolbar({ children, className }) {
   return <div className={cx('mb-5 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center', className)}>{children}</div>

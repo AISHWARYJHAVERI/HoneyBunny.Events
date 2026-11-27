@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useCollection } from '../lib/db'
-import { EVENT_STATUS } from '../lib/schema'
+import { updateRecord, useCollection } from '../lib/db'
+import { can, EVENT_STATUS, PRIORITIES } from '../lib/schema'
 import { fmtDate, localDateStr, parseLocal } from '../lib/format'
-import { Button, Card, DOT, EmptyState, OptionBadge, PageHeader, PageLoader, cx } from '../components/ui'
+import { Badge, Button, Card, DOT, EmptyState, OptionBadge, PageHeader, PageLoader, Toggle, cx, useToast } from '../components/ui'
 import Icon from '../components/Icon'
 
 const CHIP = {
@@ -14,11 +14,15 @@ const CHIP = {
 const colorOf = (status) => EVENT_STATUS.find((s) => s.value === status)?.color || 'slate'
 
 export default function CalendarPage() {
-  const { orgId } = useAuth()
+  const { orgId, role, ctx } = useAuth()
+  const toast = useToast()
+  const w = can(role, 'write')
   const events = useCollection(orgId, 'events')
   const tasks = useCollection(orgId, 'tasks')
   const [cursor, setCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
-  const [showTasks, setShowTasks] = useState(true)
+  // Remembered per browser so the calendar opens the way you left it.
+  const [showTasks, setShowTasks] = useState(() => localStorage.getItem('calendar.showTasks') !== '0')
+  useEffect(() => { localStorage.setItem('calendar.showTasks', showTasks ? '1' : '0') }, [showTasks])
   const today = localDateStr()
   const [selected, setSelected] = useState(today)
 
@@ -45,15 +49,19 @@ export default function CalendarPage() {
   const shift = (n) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + n, 1))
   const goToday = () => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)); setSelected(today) }
   const agenda = byDay[selected] || []
+  const monthKey = localDateStr(cursor).slice(0, 7)
+  const monthTasks = tasks.data.filter((t) => t.dueDate && t.status !== 'done' && t.dueDate.startsWith(monthKey)).length
+  const completeTask = async (t) => {
+    try { await updateRecord(ctx, 'tasks', t.id, { status: 'done' }, { label: t.title }); toast.success(`“${t.title}” marked done`) } catch (e) { toast.error(e) }
+  }
 
   return (
     <div>
       <PageHeader title="Calendar" subtitle="All events and task deadlines at a glance"
         actions={(
           <>
-            <label className="glass flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600">
-              <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} className="h-4 w-4 rounded" /> Tasks
-            </label>
+            <Toggle checked={showTasks} onChange={setShowTasks} label="Task deadlines" count={monthTasks}
+              title={showTasks ? 'Hide open task due dates from the calendar' : 'Show open task due dates on the calendar'} />
             <Button variant="secondary" onClick={goToday}>Today</Button>
           </>
         )} />
@@ -114,18 +122,30 @@ export default function CalendarPage() {
             <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">{selected === today ? 'Today' : 'Selected day'}</p>
             <h2 className="font-bold text-slate-900">{fmtDate(selected, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
           </div>
-          {agenda.length === 0 ? <EmptyState icon="calendar" title="Nothing scheduled" description="Pick another day to see its events and deadlines." /> : (
+          {agenda.length === 0 ? <EmptyState icon="calendar" title="Nothing scheduled" description={showTasks ? 'No events or open task deadlines on this day.' : 'No events on this day. Turn on “Task deadlines” to also see tasks due.'} /> : (
             <ul className="divide-y divide-slate-900/[0.06]">
-              {agenda.map((it) => (
-                <li key={`${it.kind}-${it.id}`}>
-                  <Link to={it.kind === 'event' ? `/events/${it.id}` : it.eventId ? `/events/${it.eventId}` : '/tasks'} className="flex items-center gap-3 px-5 py-3 transition hover:bg-white/55">
-                    <span className={cx('h-9 w-1 shrink-0 rounded-full', it.kind === 'event' ? DOT[colorOf(it.status)] : 'bg-violet-400')} />
+              {agenda.map((it) => it.kind === 'event' ? (
+                <li key={`event-${it.id}`}>
+                  <Link to={`/events/${it.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-white/55">
+                    <span className={cx('h-9 w-1 shrink-0 rounded-full', DOT[colorOf(it.status)])} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">{it.kind === 'event' ? it.name : it.title}</p>
-                      <p className="truncate text-xs text-slate-500">{it.kind === 'event' ? (it.venue || 'Event') : `Task · ${it.eventName || 'General'}`}</p>
+                      <p className="truncate text-sm font-semibold text-slate-900">{it.name}</p>
+                      <p className="truncate text-xs text-slate-500">{it.venue || 'Event'}</p>
                     </div>
-                    {it.kind === 'event' && <OptionBadge list={EVENT_STATUS} value={it.status} />}
+                    <OptionBadge list={EVENT_STATUS} value={it.status} />
                   </Link>
+                </li>
+              ) : (
+                <li key={`task-${it.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-white/55">
+                  <button type="button" disabled={!w} onClick={() => completeTask(it)} title={w ? 'Mark as done' : 'View only'} aria-label={`Mark ${it.title} as done`}
+                    className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-violet-400 text-transparent transition hover:border-emerald-500 hover:bg-emerald-500 hover:text-white disabled:cursor-default disabled:opacity-50 disabled:hover:border-violet-400 disabled:hover:bg-transparent">
+                    <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} />
+                  </button>
+                  <Link to={it.eventId ? `/events/${it.eventId}` : '/tasks'} className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">{it.title}</p>
+                    <p className="truncate text-xs text-slate-500">{it.eventName || 'General'}{it.assigneeName ? ` · ${it.assigneeName}` : ' · Unassigned'}</p>
+                  </Link>
+                  {it.dueDate < today ? <Badge color="rose" dot>Overdue</Badge> : <OptionBadge list={PRIORITIES} value={it.priority} />}
                 </li>
               ))}
             </ul>

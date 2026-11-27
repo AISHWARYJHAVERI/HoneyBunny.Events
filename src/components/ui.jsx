@@ -247,8 +247,8 @@ export function ConfirmDialog({ open, title = 'Are you sure?', message, confirmL
 /* ---------- Navigation controls ---------- */
 export function Tabs({ tabs, value, onChange }) {
   return (
-    <div className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <div className="glass inline-flex min-w-max gap-1 rounded-2xl p-1">
+    <div className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
+      <div className="glass inline-flex min-w-max gap-1 rounded-2xl p-1 sm:flex sm:min-w-0 sm:flex-wrap">
         {tabs.map((t) => (
           <button key={t.value} type="button" onClick={() => onChange(t.value)}
             className={cx('flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition',

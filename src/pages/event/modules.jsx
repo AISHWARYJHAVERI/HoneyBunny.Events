@@ -31,6 +31,14 @@ export function tripVars(t, env) {
 
 export const transportModule = {
   name: 'transport', title: 'Trips', singular: 'Trip', icon: 'truck',
+  help: (env) => (
+    <>
+      <p><b>How to add a pick-up or drop:</b> press <b>Add trip</b> → choose the type → fill <b>Date &amp; time</b>, <b>From</b> and <b>To</b> (these 3 are required) → add vehicle and driver if known → tick the guests travelling → <b>Save</b>.</p>
+      {env.guests.length === 0
+        ? <p className="mt-1 font-semibold text-amber-700">This event has no guests yet, so there is nobody to pick as a passenger. Add guests in the “Guests &amp; RSVP” tab first (you can still save a trip without passengers).</p>
+        : <p className="mt-1 text-slate-500">Tip: in the Hospitality tab, tick guests who need a ride and press “Create pick-up” — the trip is filled in for you.</p>}
+    </>
+  ),
   empty: 'Plan airport pick-ups, hotel drops, venue transfers and tours. Assign a vehicle, driver and guests to each trip.',
   searchKeys: ['from', 'to', 'vehicle', 'vehicleNumber', 'driverName', 'guestNames', 'notes'],
   sort: { key: 'dateTime', dir: 'asc' },
@@ -50,7 +58,9 @@ export const transportModule = {
     { name: 'capacity', label: 'Seats', type: 'number', min: 0 },
     { name: 'cost', label: 'Cost', type: 'number', min: 0, step: 'any' },
     { name: '_s2', type: 'section', label: 'Passengers' },
-    { name: 'guestIds', label: (v) => `Guests on this trip${v.capacity ? ` (max ${v.capacity})` : ''}`, type: 'multiselect', span: 2, options: guestOptions(env.guests) },
+    env.guests.length
+      ? { name: 'guestIds', label: (v) => `Guests on this trip${v.capacity ? ` (max ${v.capacity})` : ''}`, type: 'multiselect', span: 2, options: guestOptions(env.guests) }
+      : { name: '_noGuests', type: 'section', label: 'No guests on this event yet — add them in “Guests & RSVP”, then edit this trip to assign passengers' },
     { name: 'notes', label: 'Notes', type: 'textarea', span: 2, placeholder: 'Meeting point, placard name, luggage…' },
   ],
   prepare: (v, env) => {

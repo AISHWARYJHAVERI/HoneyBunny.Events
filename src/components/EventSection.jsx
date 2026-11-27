@@ -7,6 +7,7 @@ import { Button, Card, ConfirmDialog, DOT, EmptyState, OptionBadge, SearchInput,
 import DataTable from './DataTable'
 import { FormModal } from './EntityForm'
 import { WhatsAppButton, WhatsAppModal } from './WhatsApp'
+import Icon from './Icon'
 
 /** Inline status dropdown (writers) or badge (viewers). */
 export function StatusCell({ row, field, options, editable, onChange }) {
@@ -110,6 +111,13 @@ export default function EventSection({ config: c, data, prefill, onPrefillDone }
               <span className={cx('h-1.5 w-1.5 rounded-full', group === g.value ? 'bg-white' : DOT[g.color || 'slate'])} />{g.label} <span className="opacity-60">{groupCounts[g.value] || 0}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {c.help && (
+        <div className="flex items-start gap-3 rounded-2xl border border-indigo-500/15 bg-indigo-500/[0.06] px-4 py-3 text-sm text-slate-700 backdrop-blur">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><Icon name="bolt" className="h-3.5 w-3.5" /></span>
+          <div className="min-w-0 flex-1">{c.help(env)}</div>
         </div>
       )}
 

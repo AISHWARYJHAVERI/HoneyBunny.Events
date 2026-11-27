@@ -1,0 +1,219 @@
+rules_version = '2';
+
+// EventFlow CRM — multi-tenant security rules.
+// Every record lives under /orgs/{orgId}/... and is only reachable by members of that org.
+// Roles: admin > manager > member > viewer. Field whitelists mirror src/lib/schema.js.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function orgPath(orgId) { return /databases/$(database)/documents/orgs/$(orgId); }
+    function memberPath(orgId) { return /databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid); }
+    function isMember(orgId) { return signedIn() && exists(memberPath(orgId)); }
+    function roleOf(orgId) { return get(memberPath(orgId)).data.role; }
+    function canWrite(orgId) { return isMember(orgId) && roleOf(orgId) in ['admin', 'manager', 'member']; }
+    function canDelete(orgId) { return isMember(orgId) && roleOf(orgId) in ['admin', 'manager']; }
+    function isAdmin(orgId) { return isMember(orgId) && roleOf(orgId) == 'admin'; }
+    function roles() { return ['admin', 'manager', 'member', 'viewer']; }
+
+    function optStr(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
+    function reqStr(d, k, max) { return (k in d) && d[k] is string && d[k].size() > 0 && d[k].size() <= max; }
+    function optNum(d, k) { return !(k in d) || (d[k] is number && d[k] >= 0 && d[k] < 1000000000000); }
+    function optBool(d, k) { return !(k in d) || d[k] is bool; }
+    function optEnum(d, k, vals) { return !(k in d) || d[k] in vals; }
+
+    function meta() { return ['createdAt', 'createdBy', 'updatedAt', 'updatedBy']; }
+    function createMeta(d) {
+      return d.createdBy == uid() && d.createdAt == request.time && d.updatedBy == uid() && d.updatedAt == request.time;
+    }
+    function updateMeta(d) {
+      return d.createdBy == resource.data.createdBy && d.createdAt == resource.data.createdAt
+        && d.updatedBy == uid() && d.updatedAt == request.time;
+    }
+
+    // ---------- record validators ----------
+    function validEvent(d) {
+      return d.keys().hasOnly(['name', 'type', 'status', 'startDate', 'endDate', 'venue', 'address', 'capacity', 'budget', 'clientId', 'clientName', 'description'].concat(meta()))
+        && reqStr(d, 'name', 500) && optStr(d, 'type', 500)
+        && optEnum(d, 'status', ['planning', 'confirmed', 'in_progress', 'completed', 'cancelled'])
+        && optStr(d, 'startDate', 30) && optStr(d, 'endDate', 30) && optStr(d, 'venue', 500) && optStr(d, 'address', 500)
+        && optNum(d, 'capacity') && optNum(d, 'budget') && optStr(d, 'clientId', 500) && optStr(d, 'clientName', 500)
+        && optStr(d, 'description', 5000);
+    }
+    function validContact(d) {
+      return d.keys().hasOnly(['name', 'email', 'phone', 'company', 'type', 'notes'].concat(meta()))
+        && reqStr(d, 'name', 500) && optStr(d, 'email', 500) && optStr(d, 'phone', 500) && optStr(d, 'company', 500)
+        && optEnum(d, 'type', ['client', 'lead', 'partner', 'sponsor', 'other']) && optStr(d, 'notes', 5000);
+    }
+    function validVendor(d) {
+      return d.keys().hasOnly(['name', 'category', 'contactName', 'email', 'phone', 'website', 'rating', 'notes'].concat(meta()))
+        && reqStr(d, 'name', 500) && optStr(d, 'category', 500) && optStr(d, 'contactName', 500) && optStr(d, 'email', 500)
+        && optStr(d, 'phone', 500) && optStr(d, 'website', 500) && optNum(d, 'rating') && (!('rating' in d) || d.rating <= 5)
+        && optStr(d, 'notes', 5000);
+    }
+    function validLead(d) {
+      return d.keys().hasOnly(['title', 'contactName', 'email', 'phone', 'eventType', 'eventDate', 'guests', 'value', 'stage', 'source', 'notes'].concat(meta()))
+        && reqStr(d, 'title', 500) && optStr(d, 'contactName', 500) && optStr(d, 'email', 500) && optStr(d, 'phone', 500)
+        && optStr(d, 'eventType', 500) && optStr(d, 'eventDate', 30) && optNum(d, 'guests') && optNum(d, 'value')
+        && optEnum(d, 'stage', ['new', 'contacted', 'proposal', 'negotiation', 'won', 'lost'])
+        && optStr(d, 'source', 500) && optStr(d, 'notes', 5000);
+    }
+    function validTask(d) {
+      return d.keys().hasOnly(['title', 'eventId', 'eventName', 'assigneeId', 'assigneeName', 'dueDate', 'priority', 'status', 'notes'].concat(meta()))
+        && reqStr(d, 'title', 500) && optStr(d, 'eventId', 500) && optStr(d, 'eventName', 500)
+        && optStr(d, 'assigneeId', 500) && optStr(d, 'assigneeName', 500) && optStr(d, 'dueDate', 30)
+        && optEnum(d, 'priority', ['low', 'medium', 'high']) && optEnum(d, 'status', ['todo', 'in_progress', 'done'])
+        && optStr(d, 'notes', 5000);
+    }
+    function validGuest(d) {
+      return d.keys().hasOnly(['eventId', 'name', 'email', 'phone', 'rsvp', 'ticketType', 'checkedIn', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'name', 500) && optStr(d, 'email', 500) && optStr(d, 'phone', 500)
+        && optEnum(d, 'rsvp', ['pending', 'yes', 'maybe', 'no']) && optStr(d, 'ticketType', 500)
+        && optBool(d, 'checkedIn') && optStr(d, 'notes', 5000);
+    }
+    function validExpense(d) {
+      return d.keys().hasOnly(['eventId', 'item', 'category', 'vendorId', 'vendorName', 'amount', 'paid', 'dueDate', 'notes'].concat(meta()))
+        && reqStr(d, 'eventId', 500) && reqStr(d, 'item', 500) && optStr(d, 'category', 500)
+        && optStr(d, 'vendorId', 500) && optStr(d, 'vendorName', 500) && optNum(d, 'amount')
+        && optBool(d, 'paid') && optStr(d, 'dueDate', 30) && optStr(d, 'notes', 5000);
+    }
+
+    // ---------- users (private profile) ----------
+    match /users/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow create, update: if signedIn() && uid() == userId
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'orgs', 'activeOrgId', 'createdAt', 'updatedAt'])
+        && optStr(request.resource.data, 'email', 320)
+        && optStr(request.resource.data, 'displayName', 100)
+        && (!('orgs' in request.resource.data) || request.resource.data.orgs is map)
+        && (!('activeOrgId' in request.resource.data) || request.resource.data.activeOrgId == null || request.resource.data.activeOrgId is string);
+      allow delete: if false;
+    }
+
+    // ---------- organizations ----------
+    match /orgs/{orgId} {
+      allow read: if isMember(orgId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'currency', 'createdAt'])
+        && request.resource.data.ownerId == uid()
+        && reqStr(request.resource.data, 'name', 100)
+        && optStr(request.resource.data, 'currency', 3)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin(orgId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency'])
+        && reqStr(request.resource.data, 'name', 100)
+        && optStr(request.resource.data, 'currency', 3);
+      allow delete: if false;
+
+      // Members: the role field is the access-control source of truth.
+      match /members/{memberId} {
+        function validMember(d) {
+          return d.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'joinedAt'])
+            && d.uid == memberId && d.role in roles() && d.joinedAt == request.time
+            && optStr(d, 'email', 320) && optStr(d, 'displayName', 100);
+        }
+        function invitePath() { return /databases/$(database)/documents/orgs/$(orgId)/invites/$(request.auth.token.email); }
+        function ownerId() { return get(orgPath(orgId)).data.ownerId; }
+
+        allow read: if isMember(orgId) || (signedIn() && memberId == uid());
+        allow create: if signedIn() && memberId == uid() && validMember(request.resource.data) && (
+          // 1) the org owner bootstraps themselves as admin, in the same batch that creates the org
+          (request.resource.data.role == 'admin' && getAfter(orgPath(orgId)).data.ownerId == uid())
+          // 2) a verified user accepts an invitation addressed to their email, with exactly the invited role
+          || (request.auth.token.email_verified == true
+              && exists(invitePath())
+              && get(invitePath()).data.role == request.resource.data.role)
+        );
+        allow update: if
+          // admins may change anyone's role except the owner's
+          (isAdmin(orgId) && memberId != ownerId()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+            && request.resource.data.role in roles())
+          // members may update their own display name only
+          || (signedIn() && memberId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+            && optStr(request.resource.data, 'displayName', 100));
+        // admins remove others, anyone may leave; the owner can never be removed
+        allow delete: if signedIn() && memberId != ownerId() && (isAdmin(orgId) || memberId == uid());
+      }
+
+      // Invitations, keyed by lowercase email.
+      match /invites/{email} {
+        function validInvite(d) {
+          return d.keys().hasOnly(['email', 'role', 'orgId', 'orgName', 'invitedBy', 'invitedByName', 'createdAt'])
+            && d.email == email && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') && email.size() <= 320
+            && d.orgId == orgId && d.role in roles() && d.invitedBy == uid() && d.createdAt == request.time
+            && optStr(d, 'orgName', 100) && optStr(d, 'invitedByName', 100);
+        }
+        allow read: if isAdmin(orgId);
+        allow create, update: if isAdmin(orgId) && validInvite(request.resource.data);
+        allow delete: if isAdmin(orgId) || (signedIn() && request.auth.token.email == email);
+      }
+
+      // Append-only audit log.
+      match /activity/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId)
+          && request.resource.data.keys().hasOnly(['actorId', 'actorName', 'action', 'entity', 'entityId', 'label', 'createdAt'])
+          && request.resource.data.actorId == uid()
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.action in ['created', 'updated', 'deleted', 'invited', 'joined', 'removed', 'role_changed', 'settings']
+          && optStr(request.resource.data, 'actorName', 100) && optStr(request.resource.data, 'entity', 50)
+          && optStr(request.resource.data, 'entityId', 500) && optStr(request.resource.data, 'label', 200);
+        allow update, delete: if false;
+      }
+
+      // ---------- CRM records ----------
+      match /events/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validEvent(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validEvent(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /contacts/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validContact(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validContact(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /vendors/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validVendor(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validVendor(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /leads/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validLead(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validLead(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /tasks/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validTask(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validTask(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /guests/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validGuest(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validGuest(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+      match /expenses/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && validExpense(request.resource.data) && createMeta(request.resource.data);
+        allow update: if canWrite(orgId) && validExpense(request.resource.data) && updateMeta(request.resource.data);
+        allow delete: if canDelete(orgId);
+      }
+    }
+
+    // Invitees find their invitations across orgs (collection-group query on email).
+    match /{path=**}/invites/{email} {
+      allow read: if signedIn() && request.auth.token.email_verified == true
+        && resource.data.email == request.auth.token.email;
+    }
+  }
+}

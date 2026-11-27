@@ -1,0 +1,6 @@
+{
+  "_note": "Test accounts for the LOCAL Firebase emulators only (npm run emulators + npm run dev:emu). Never used on the live project.",
+  "owner":  { "name": "Olivia Owner",  "email": "owner@eventflow.test",  "password": "EmuTest-2611a" },
+  "member": { "name": "Marco Member",  "email": "member@eventflow.test", "password": "EmuTest-2611b" },
+  "viewer": { "name": "Vera Viewer",   "email": "viewer@eventflow.test", "password": "EmuTest-2611c" }
+}

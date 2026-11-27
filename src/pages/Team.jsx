@@ -55,8 +55,8 @@ export default function Team() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="overflow-hidden">
-            <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-900">Members</h2></div>
-            <ul className="divide-y divide-slate-100">
+            <div className="border-b border-slate-900/[0.06] px-5 py-4"><h2 className="font-semibold text-slate-900">Members</h2></div>
+            <ul className="divide-y divide-slate-900/[0.06]">
               {members.data.map((m) => {
                 const isOwner = m.id === org.ownerId
                 const isMe = m.id === user.uid
@@ -69,7 +69,7 @@ export default function Team() {
                     </div>
                     {isOwner && <Badge color="violet">Owner</Badge>}
                     {isAdmin && !isOwner ? (
-                      <Select value={m.role} onChange={(e) => changeRole(m, e.target.value)} options={ROLES} className="!w-32" aria-label="Role" />
+                      <Select value={m.role} onChange={(e) => changeRole(m, e.target.value)} options={ROLES} className="sm:!w-32" aria-label="Role" />
                     ) : <Badge color="indigo">{ROLES.find((r) => r.value === m.role)?.label}</Badge>}
                     {!isOwner && (isAdmin || isMe) && (
                       <Button variant="ghost" size="sm" className="!text-rose-600 hover:!bg-rose-50"
@@ -83,9 +83,9 @@ export default function Team() {
 
           {isAdmin && (
             <Card className="overflow-hidden">
-              <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-900">Pending invitations</h2></div>
+              <div className="border-b border-slate-900/[0.06] px-5 py-4"><h2 className="font-semibold text-slate-900">Pending invitations</h2></div>
               {invites.data.length === 0 ? <EmptyState icon="mail" title="No pending invitations" /> : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-slate-900/[0.06]">
                   {invites.data.map((i) => (
                     <li key={i.id} className="flex items-center gap-3 px-5 py-3">
                       <div className="min-w-0 flex-1">

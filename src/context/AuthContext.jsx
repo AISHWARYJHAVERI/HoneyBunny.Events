@@ -25,6 +25,7 @@ export function AuthProvider({ children }) {
     const ref = doc(db, 'users', user.uid)
     return onSnapshot(ref, (snap) => {
       if (!snap.exists()) {
+        if (snap.metadata.fromCache) return // offline: wait for the server instead of assuming a new user
         setDoc(ref, { email: (user.email || '').toLowerCase(), createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true })
           .catch((e) => { console.error(e); setProfile(null) })
         return

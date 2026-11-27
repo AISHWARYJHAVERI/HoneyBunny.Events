@@ -3,7 +3,12 @@ import Icon from './Icon'
 import { cx } from './ui'
 import { sortBy } from '../lib/db'
 
-/** columns: [{ key, label, render?, sortable?, className?, hideOnMobile? }] */
+const cell = (c, r) => (c.render ? c.render(r) : (r[c.key] || <span className="text-slate-300">—</span>))
+
+/**
+ * columns: [{ key, label, render?, sortable?, className?, hideOnMobile? }]
+ * Desktop/tablet: sortable table. Phones: stacked cards (first column is the card title).
+ */
 export default function DataTable({ columns, rows, onRowClick, empty, initialSort, pageSize = 50 }) {
   const [sort, setSort] = useState(initialSort || null)
   const [page, setPage] = useState(0)
@@ -17,42 +22,68 @@ export default function DataTable({ columns, rows, onRowClick, empty, initialSor
     if (c.sortable === false) return
     setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: 'asc' }))
   }
+  const [head, ...rest] = columns
+  const mobileRest = rest.filter((c) => !c.hideOnMobile)
+
   return (
     <div>
-      <div className="scroll-thin overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className="bg-slate-50/80">
-            <tr>
+      {/* Phones */}
+      <ul className="divide-y divide-slate-900/[0.06] md:hidden">
+        {view.map((r) => (
+          <li key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined}
+            className={cx('px-4 py-3.5', onRowClick && 'cursor-pointer active:bg-white/60')}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">{cell(head, r)}</div>
+              {onRowClick && <Icon name="chevronRight" className="mt-1 h-4 w-4 shrink-0 text-slate-400" />}
+            </div>
+            {mobileRest.length > 0 && (
+              <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2">
+                {mobileRest.map((c) => (
+                  <div key={c.key} className="min-w-0">
+                    <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</dt>
+                    <dd className="mt-0.5 truncate text-sm text-slate-700">{cell(c, r)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {/* Tablet & desktop */}
+      <div className="scroll-thin hidden overflow-x-auto md:block">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-900/[0.06] bg-white/30">
               {columns.map((c) => (
                 <th key={c.key} scope="col" onClick={() => toggle(c)}
-                  className={cx('whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500', c.sortable !== false && 'cursor-pointer select-none hover:text-slate-800', c.hideOnMobile && 'hidden md:table-cell', c.className)}>
+                  className={cx('whitespace-nowrap px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500', c.sortable !== false && 'cursor-pointer select-none hover:text-indigo-600', c.className)}>
                   <span className="inline-flex items-center gap-1">
                     {c.label}
-                    {sort?.key === c.key && <Icon name="chevronDown" className={cx('h-3 w-3', sort.dir === 'asc' && 'rotate-180')} strokeWidth={2.5} />}
+                    {sort?.key === c.key && <Icon name="chevronDown" className={cx('h-3 w-3 text-indigo-600', sort.dir === 'asc' && 'rotate-180')} strokeWidth={2.5} />}
                   </span>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-slate-900/[0.05]">
             {view.map((r) => (
-              <tr key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx(onRowClick && 'cursor-pointer hover:bg-slate-50')}>
+              <tr key={r.id} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx('transition-colors', onRowClick && 'cursor-pointer hover:bg-white/55')}>
                 {columns.map((c) => (
-                  <td key={c.key} className={cx('whitespace-nowrap px-4 py-3 text-slate-700', c.hideOnMobile && 'hidden md:table-cell', c.className)}>
-                    {c.render ? c.render(r) : (r[c.key] || <span className="text-slate-300">—</span>)}
-                  </td>
+                  <td key={c.key} className={cx('whitespace-nowrap px-4 py-3 text-slate-700', c.className)}>{cell(c, r)}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
       {pages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+        <div className="flex items-center justify-between border-t border-slate-900/[0.06] px-4 py-2.5 text-xs text-slate-500">
           <span>{cur * pageSize + 1}–{Math.min(sorted.length, (cur + 1) * pageSize)} of {sorted.length}</span>
           <div className="flex gap-1">
-            <button type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)} className="rounded-md px-2 py-1 hover:bg-slate-100 disabled:opacity-40">Previous</button>
-            <button type="button" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} className="rounded-md px-2 py-1 hover:bg-slate-100 disabled:opacity-40">Next</button>
+            <button type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)} className="rounded-lg px-2.5 py-1.5 font-semibold hover:bg-white/60 disabled:opacity-40">Previous</button>
+            <button type="button" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} className="rounded-lg px-2.5 py-1.5 font-semibold hover:bg-white/60 disabled:opacity-40">Next</button>
           </div>
         </div>
       )}

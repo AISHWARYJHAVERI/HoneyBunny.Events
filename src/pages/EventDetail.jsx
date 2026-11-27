@@ -118,7 +118,7 @@ export default function EventDetail() {
     {
       key: 'rsvp', label: 'RSVP', render: (g) => (w ? (
         <select value={g.rsvp || 'pending'} onClick={(ev2) => ev2.stopPropagation()} onChange={(ev2) => quick('guests', g, { rsvp: ev2.target.value })}
-          className="rounded-md border-0 bg-slate-50 py-1 pl-2 pr-7 text-xs font-medium text-slate-700 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-600">
+          className="select-chevron h-8 rounded-lg border border-white/80 bg-white/70 pl-2.5 pr-8 text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
           {RSVP.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
       ) : <OptionBadge list={RSVP} value={g.rsvp || 'pending'} />),
@@ -126,8 +126,8 @@ export default function EventDetail() {
     {
       key: 'checkedIn', label: 'Check-in', render: (g) => (
         <button type="button" disabled={!w} onClick={(ev2) => { ev2.stopPropagation(); quick('guests', g, { checkedIn: !g.checkedIn }) }}
-          className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition disabled:cursor-default',
-            g.checkedIn ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-white text-slate-500 ring-slate-200 hover:bg-slate-50')}>
+          className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ring-1 transition disabled:cursor-default',
+            g.checkedIn ? 'bg-gradient-to-r from-emerald-400 to-teal-500 text-white ring-emerald-400/40 shadow-md shadow-emerald-500/25' : 'bg-white/70 text-slate-500 ring-white hover:bg-white hover:text-slate-700')}>
           <Icon name={g.checkedIn ? 'checkCircle' : 'clock'} className="h-3.5 w-3.5" />{g.checkedIn ? 'Checked in' : 'Not arrived'}
         </button>
       ),
@@ -144,7 +144,7 @@ export default function EventDetail() {
   return (
     <div>
       <Link to="/events" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800"><Icon name="arrowLeft" className="h-4 w-4" /> Events</Link>
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">{e.name}</h1>
@@ -159,14 +159,14 @@ export default function EventDetail() {
         <div className="flex flex-wrap gap-2">
           {w && (
             <Select value={e.status || 'planning'} onChange={(ev2) => updateRecord(ctx, 'events', id, { status: ev2.target.value }, { label: e.name }).then(() => toast.success('Status updated')).catch(toast.error)}
-              options={EVENT_STATUS} className="!w-40" aria-label="Change status" />
+              options={EVENT_STATUS} className="md:!w-40" aria-label="Change status" />
           )}
           {w && <Button variant="secondary" icon="pencil" onClick={() => setEditing(true)}>Edit</Button>}
           {d && <Button variant="secondary" icon="trash" className="!text-rose-600" onClick={() => setConfirmDelete(true)}>Delete</Button>}
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Guests" value={`${s.total}${e.capacity ? ` / ${e.capacity}` : ''}`} icon="users" hint={`${s.yes} attending · ${s.pending} pending`} />
         <StatCard label="Checked in" value={s.checkedIn} icon="checkCircle" tone="emerald" hint={s.yes ? `${Math.round((s.checkedIn / s.yes) * 100)}% of attending` : 'No confirmed guests'} />
         <StatCard label="Spent" value={fmtMoney(s.spent, currency)} icon="money" tone={remaining < 0 ? 'rose' : 'amber'} hint={e.budget ? `${fmtMoney(Math.abs(remaining), currency)} ${remaining < 0 ? 'over budget' : 'remaining'}` : 'No budget set'} />
@@ -176,8 +176,8 @@ export default function EventDetail() {
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === 'overview' && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="p-5 lg:col-span-2">
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Card className="p-5 xl:col-span-2">
             <h2 className="font-semibold text-slate-900">Details</h2>
             <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
@@ -190,7 +190,7 @@ export default function EventDetail() {
               ))}
             </dl>
             {e.description && (
-              <div className="mt-6 border-t border-slate-100 pt-5">
+              <div className="mt-6 border-t border-slate-900/[0.06] pt-5">
                 <h3 className="text-xs font-medium uppercase tracking-wide text-slate-400">Description</h3>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{e.description}</p>
               </div>
@@ -203,7 +203,7 @@ export default function EventDetail() {
                 {[['Attending', s.yes, 'bg-emerald-500'], ['Maybe', s.maybe, 'bg-amber-500'], ['Pending', s.pending, 'bg-slate-400'], ['Declined', s.no, 'bg-rose-500']].map(([k, v, c]) => (
                   <div key={k}>
                     <div className="mb-1 flex justify-between text-xs"><span className="text-slate-600">{k}</span><span className="font-semibold text-slate-800">{v}</span></div>
-                    <div className="h-2 rounded-full bg-slate-100"><div className={cx('h-2 rounded-full', c)} style={{ width: `${s.total ? (v / s.total) * 100 : 0}%` }} /></div>
+                    <div className="h-2 rounded-full bg-slate-900/[0.07]"><div className={cx('h-2 rounded-full transition-all duration-500', c)} style={{ width: `${s.total ? (v / s.total) * 100 : 0}%` }} /></div>
                   </div>
                 ))}
               </div>
@@ -220,10 +220,10 @@ export default function EventDetail() {
 
       {tab === 'guests' && (
         <Card className="overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center">
-            <SearchInput value={gq} onChange={setGq} placeholder="Search guests…" className="md:w-72" />
+          <div className="flex flex-col gap-3 border-b border-slate-900/[0.06] p-4 xl:flex-row xl:items-center">
+            <SearchInput value={gq} onChange={setGq} placeholder="Search guests…" className="xl:w-72" />
             <Select value={rsvpFilter} onChange={(ev2) => setRsvpFilter(ev2.target.value)} options={RSVP} placeholder="All RSVPs" className="md:!w-40" />
-            <div className="flex flex-wrap gap-2 md:ml-auto">
+            <div className="flex flex-wrap gap-2 xl:ml-auto">
               <Button variant="secondary" size="sm" icon="download" onClick={() => downloadCSV(`${e.name}-guests.csv`, filteredGuests, [
                 { label: 'Name', key: 'name' }, { label: 'Email', key: 'email' }, { label: 'Phone', key: 'phone' }, { label: 'Ticket', key: 'ticketType' },
                 { label: 'RSVP', key: 'rsvp' }, { label: 'Checked in', value: (g) => (g.checkedIn ? 'Yes' : 'No') }, { label: 'Notes', key: 'notes' },
@@ -239,16 +239,16 @@ export default function EventDetail() {
 
       {tab === 'tasks' && (
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-100 p-4">
+          <div className="flex items-center justify-between border-b border-slate-900/[0.06] p-4">
             <h2 className="font-semibold text-slate-900">Event tasks</h2>
             {w && <Button size="sm" icon="plus" onClick={() => setModal({ kind: 'task' })}>Add task</Button>}
           </div>
           {tasks.data.length === 0 ? <EmptyState icon="checkCircle" title="No tasks yet" description="Break the event down into actionable to-dos and assign owners." /> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-900/[0.06]">
               {tasks.data.map((t) => {
                 const late = t.status !== 'done' && t.dueDate && t.dueDate < localDateStr()
                 return (
-                  <li key={t.id} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                  <li key={t.id} className="flex items-center gap-3 px-4 py-3 hover:bg-white/55">
                     <button type="button" disabled={!w} onClick={() => quick('tasks', t, { status: t.status === 'done' ? 'todo' : 'done' })} aria-label="Toggle done"
                       className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 transition', t.status === 'done' ? 'bg-emerald-500 text-white ring-emerald-500' : 'ring-slate-300 hover:ring-indigo-500')}>
                       {t.status === 'done' && <Icon name="check" className="h-3 w-3" strokeWidth={3} />}
@@ -275,7 +275,7 @@ export default function EventDetail() {
             ))}
           </div>
           <Card className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+            <div className="flex items-center justify-between border-b border-slate-900/[0.06] p-4">
               <h2 className="font-semibold text-slate-900">Expenses</h2>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" icon="download" onClick={() => downloadCSV(`${e.name}-expenses.csv`, expenses.data, [

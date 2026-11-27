@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCollection } from '../lib/db'
 import { EVENT_STATUS } from '../lib/schema'
-import { localDateStr, parseLocal } from '../lib/format'
-import { Button, Card, PageHeader, PageLoader, cx } from '../components/ui'
+import { fmtDate, localDateStr, parseLocal } from '../lib/format'
+import { Button, Card, DOT, EmptyState, OptionBadge, PageHeader, PageLoader, cx } from '../components/ui'
 import Icon from '../components/Icon'
 
 const CHIP = {
-  slate: 'bg-slate-100 text-slate-700 hover:bg-slate-200', blue: 'bg-blue-100 text-blue-800 hover:bg-blue-200', amber: 'bg-amber-100 text-amber-900 hover:bg-amber-200',
-  emerald: 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200', rose: 'bg-rose-100 text-rose-800 line-through hover:bg-rose-200',
+  slate: 'bg-slate-500/15 text-slate-700 hover:bg-slate-500/25', blue: 'bg-blue-500/15 text-blue-800 hover:bg-blue-500/25', amber: 'bg-amber-400/25 text-amber-900 hover:bg-amber-400/40',
+  emerald: 'bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/25', rose: 'bg-rose-500/15 text-rose-800 line-through hover:bg-rose-500/25',
 }
+const colorOf = (status) => EVENT_STATUS.find((s) => s.value === status)?.color || 'slate'
 
 export default function CalendarPage() {
   const { orgId } = useAuth()
@@ -19,6 +20,7 @@ export default function CalendarPage() {
   const [cursor, setCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [showTasks, setShowTasks] = useState(true)
   const today = localDateStr()
+  const [selected, setSelected] = useState(today)
 
   const byDay = useMemo(() => {
     const m = {}
@@ -41,59 +43,99 @@ export default function CalendarPage() {
   const gridStart = new Date(first); gridStart.setDate(1 - startOffset)
   const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(gridStart); d.setDate(gridStart.getDate() + i); return d })
   const shift = (n) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + n, 1))
+  const goToday = () => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)); setSelected(today) }
+  const agenda = byDay[selected] || []
 
   return (
     <div>
       <PageHeader title="Calendar" subtitle="All events and task deadlines at a glance"
         actions={(
           <>
-            <label className="mr-2 flex items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-indigo-600" /> Show tasks
+            <label className="glass flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600">
+              <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} className="h-4 w-4 rounded" /> Tasks
             </label>
-            <Button variant="secondary" onClick={() => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)) }}>Today</Button>
-            <div className="flex">
-              <button type="button" onClick={() => shift(-1)} className="rounded-l-lg bg-white px-2.5 py-2 ring-1 ring-slate-300 hover:bg-slate-50" aria-label="Previous month"><Icon name="chevronLeft" className="h-4 w-4" /></button>
-              <button type="button" onClick={() => shift(1)} className="-ml-px rounded-r-lg bg-white px-2.5 py-2 ring-1 ring-slate-300 hover:bg-slate-50" aria-label="Next month"><Icon name="chevronRight" className="h-4 w-4" /></button>
-            </div>
+            <Button variant="secondary" onClick={goToday}>Today</Button>
           </>
         )} />
-      <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-3.5"><h2 className="text-lg font-semibold text-slate-900">{cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2></div>
-        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2">{d}</div>)}
-        </div>
-        <div className="grid grid-cols-7">
-          {days.map((d, i) => {
-            const k = localDateStr(d)
-            const inMonth = d.getMonth() === cursor.getMonth()
-            const items = byDay[k] || []
-            return (
-              <div key={k} className={cx('min-h-24 border-slate-100 p-1.5 sm:min-h-28', i % 7 !== 6 && 'border-r', i < 35 && 'border-b', !inMonth && 'bg-slate-50/60')}>
-                <div className={cx('mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium', k === today ? 'bg-indigo-600 text-white' : inMonth ? 'text-slate-700' : 'text-slate-400')}>{d.getDate()}</div>
-                <div className="space-y-1">
-                  {items.slice(0, 3).map((it) => (
-                    it.kind === 'event' ? (
-                      <Link key={`e-${it.id}`} to={`/events/${it.id}`} title={it.name}
-                        className={cx('block truncate rounded px-1.5 py-0.5 text-[11px] font-medium', CHIP[EVENT_STATUS.find((s) => s.value === it.status)?.color || 'slate'])}>
-                        {it.name}
-                      </Link>
-                    ) : (
-                      <Link key={`t-${it.id}`} to={it.eventId ? `/events/${it.eventId}` : '/tasks'} title={`Task: ${it.title}`}
-                        className="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-slate-100">
-                        <span className={cx('h-1.5 w-1.5 shrink-0 rounded-full', it.dueDate < today ? 'bg-rose-500' : 'bg-violet-500')} /><span className="truncate">{it.title}</span>
-                      </Link>
-                    )
-                  ))}
-                  {items.length > 3 && <p className="px-1.5 text-[11px] text-slate-400">+{items.length - 3} more</p>}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-900/[0.06] px-4 py-3 sm:px-5">
+            <h2 className="text-lg font-bold text-slate-900">{cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+            <div className="glass flex rounded-xl p-1">
+              <button type="button" onClick={() => shift(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-white" aria-label="Previous month"><Icon name="chevronLeft" className="h-4 w-4" strokeWidth={2.2} /></button>
+              <button type="button" onClick={() => shift(1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-white" aria-label="Next month"><Icon name="chevronRight" className="h-4 w-4" strokeWidth={2.2} /></button>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 border-b border-slate-900/[0.06] bg-white/30 text-center text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2"><span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span></div>)}
+          </div>
+          <div className="grid grid-cols-7">
+            {days.map((d, i) => {
+              const k = localDateStr(d)
+              const inMonth = d.getMonth() === cursor.getMonth()
+              const items = byDay[k] || []
+              const isSel = k === selected
+              return (
+                <div key={k} onClick={() => setSelected(k)}
+                  className={cx('min-h-14 cursor-pointer border-slate-900/[0.06] p-1 transition sm:min-h-28 sm:p-1.5', i % 7 !== 6 && 'border-r', i < 35 && 'border-b',
+                    !inMonth && 'bg-slate-900/[0.025]', isSel ? 'bg-indigo-500/[0.08]' : 'hover:bg-white/40')}>
+                  <div className={cx('mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold sm:mx-0',
+                    k === today ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-glow' : isSel ? 'bg-white text-indigo-700 shadow-sm' : inMonth ? 'text-slate-700' : 'text-slate-400')}>{d.getDate()}</div>
+                  {/* phones: dots */}
+                  <div className="flex flex-wrap justify-center gap-0.5 sm:hidden">
+                    {items.slice(0, 4).map((it) => <span key={`${it.kind}-${it.id}`} className={cx('h-1.5 w-1.5 rounded-full', it.kind === 'event' ? DOT[colorOf(it.status)] : 'bg-violet-400')} />)}
+                  </div>
+                  {/* tablet+: chips */}
+                  <div className="hidden space-y-1 sm:block">
+                    {items.slice(0, 3).map((it) => (
+                      it.kind === 'event' ? (
+                        <Link key={`e-${it.id}`} to={`/events/${it.id}`} title={it.name} onClick={(e) => e.stopPropagation()}
+                          className={cx('block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition', CHIP[colorOf(it.status)])}>
+                          {it.name}
+                        </Link>
+                      ) : (
+                        <Link key={`t-${it.id}`} to={it.eventId ? `/events/${it.eventId}` : '/tasks'} title={`Task: ${it.title}`} onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 hover:bg-white/60">
+                          <span className={cx('h-1.5 w-1.5 shrink-0 rounded-full', it.dueDate < today ? 'bg-rose-500' : 'bg-violet-500')} /><span className="truncate">{it.title}</span>
+                        </Link>
+                      )
+                    ))}
+                    {items.length > 3 && <p className="px-1.5 text-[11px] font-medium text-slate-400">+{items.length - 3} more</p>}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </div>
-      </Card>
-      <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
-        {EVENT_STATUS.map((s) => <span key={s.value} className="flex items-center gap-1.5"><span className={cx('h-2.5 w-2.5 rounded-sm', CHIP[s.color].split(' ')[0])} />{s.label}</span>)}
-        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-violet-500" />Task due</span>
+              )
+            })}
+          </div>
+        </Card>
+
+        <Card className="h-fit overflow-hidden">
+          <div className="border-b border-slate-900/[0.06] px-5 py-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">{selected === today ? 'Today' : 'Selected day'}</p>
+            <h2 className="font-bold text-slate-900">{fmtDate(selected, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+          </div>
+          {agenda.length === 0 ? <EmptyState icon="calendar" title="Nothing scheduled" description="Pick another day to see its events and deadlines." /> : (
+            <ul className="divide-y divide-slate-900/[0.06]">
+              {agenda.map((it) => (
+                <li key={`${it.kind}-${it.id}`}>
+                  <Link to={it.kind === 'event' ? `/events/${it.id}` : it.eventId ? `/events/${it.eventId}` : '/tasks'} className="flex items-center gap-3 px-5 py-3 transition hover:bg-white/55">
+                    <span className={cx('h-9 w-1 shrink-0 rounded-full', it.kind === 'event' ? DOT[colorOf(it.status)] : 'bg-violet-400')} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">{it.kind === 'event' ? it.name : it.title}</p>
+                      <p className="truncate text-xs text-slate-500">{it.kind === 'event' ? (it.venue || 'Event') : `Task · ${it.eventName || 'General'}`}</p>
+                    </div>
+                    {it.kind === 'event' && <OptionBadge list={EVENT_STATUS} value={it.status} />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-500">
+        {EVENT_STATUS.map((s) => <span key={s.value} className="flex items-center gap-1.5"><span className={cx('h-2.5 w-2.5 rounded-full', DOT[s.color])} />{s.label}</span>)}
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-violet-400" />Task due</span>
       </div>
     </div>
   )

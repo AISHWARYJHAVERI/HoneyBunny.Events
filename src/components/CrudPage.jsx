@@ -36,7 +36,7 @@ export default function CrudPage({ collection, title, singular, icon, fields, co
           </>
         )} />
       <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 border-b border-slate-900/[0.06] p-4 sm:flex-row sm:items-center">
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${title.toLowerCase()}…`} className="sm:w-80" />
           {filter && <Select value={f} onChange={(e) => setF(e.target.value)} options={filter.options} placeholder={filter.placeholder} className="sm:!w-48" />}
         </div>

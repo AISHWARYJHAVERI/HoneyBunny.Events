@@ -112,11 +112,11 @@ export default function Onboarding() {
               ) : invites === null ? (
                 <div className="flex justify-center py-6 text-slate-400"><Spinner /></div>
               ) : invites.length === 0 ? (
-                <p className="rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">No pending invitations.</p>
+                <p className="rounded-2xl bg-white/50 p-4 text-center text-sm text-slate-500">No pending invitations.</p>
               ) : (
                 <ul className="space-y-3">
                   {invites.map((inv) => (
-                    <li key={`${inv.orgId}-${inv.id}`} className="rounded-lg p-3 ring-1 ring-slate-200">
+                    <li key={`${inv.orgId}-${inv.id}`} className="rounded-2xl border border-white/80 bg-white/60 p-3.5 shadow-sm">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate font-medium text-slate-900">{inv.orgName}</p>

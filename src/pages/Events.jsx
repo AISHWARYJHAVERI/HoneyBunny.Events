@@ -72,12 +72,12 @@ export default function Events() {
           </>
         )} />
 
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput value={q} onChange={setQ} placeholder="Search events, venues, clients…" className="lg:w-80" />
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+      <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center">
+        <SearchInput value={q} onChange={setQ} placeholder="Search events, venues, clients…" className="xl:w-80" />
+        <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
           <Segmented value={when} onChange={setWhen} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }, { value: 'all', label: 'All' }]} />
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={EVENT_STATUS} placeholder="All statuses" className="!w-40" />
-          <Segmented value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grid' }, { value: 'list', icon: 'list', title: 'List' }]} />
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} options={EVENT_STATUS} placeholder="All statuses" className="!w-auto min-w-36 flex-1 sm:flex-none" />
+          <Segmented value={view} onChange={setView} options={[{ value: 'grid', icon: 'grid', title: 'Grid view' }, { value: 'list', icon: 'list', title: 'List view' }]} />
         </div>
       </div>
 
@@ -96,27 +96,28 @@ export default function Events() {
             const g = stats.g[e.id] || 0
             return (
               <Link key={e.id} to={`/events/${e.id}`} className="group">
-                <Card className="flex h-full flex-col p-5 transition group-hover:shadow-md group-hover:ring-indigo-200">
-                  <div className="flex items-start gap-3">
+                <Card hover className="flex h-full flex-col p-5">
+                  <div className="flex items-start gap-3.5">
                     <DateTile date={e.startDate} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900 group-hover:text-indigo-700">{e.name}</p>
-                      <p className="truncate text-xs text-slate-500">{e.type || 'Event'}{e.clientName ? ` · ${e.clientName}` : ''}</p>
+                      <div className="mb-1"><OptionBadge list={EVENT_STATUS} value={e.status} /></div>
+                      <p className="line-clamp-2 font-bold leading-snug text-slate-900 transition group-hover:text-indigo-700">{e.name}</p>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">{e.type || 'Event'}{e.clientName ? ` · ${e.clientName}` : ''}</p>
                     </div>
-                    <OptionBadge list={EVENT_STATUS} value={e.status} />
+                    <Icon name="arrowRight" className="mt-1 h-4 w-4 shrink-0 -translate-x-1 text-indigo-500 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
                   </div>
-                  <div className="mt-4 space-y-1.5 text-sm text-slate-600">
+                  <div className="mb-5 mt-4 space-y-1.5 text-sm text-slate-600">
                     <p className="flex items-center gap-2"><Icon name="clock" className="h-4 w-4 text-slate-400" />{fmtDateTime(e.startDate)}</p>
                     <p className="flex items-center gap-2 truncate"><Icon name="mapPin" className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate">{e.venue || 'Venue TBD'}</span></p>
                   </div>
-                  <div className="mt-auto grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 mt-5">
+                  <div className="mt-auto grid grid-cols-2 gap-4 border-t border-slate-900/[0.06] pt-4">
                     <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Guests</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Guests</p>
                       <p className="text-sm font-semibold text-slate-800">{g}{e.capacity ? <span className="font-normal text-slate-400"> / {e.capacity}</span> : ''}</p>
                       {e.capacity > 0 && <div className="mt-1.5"><ProgressBar value={g} max={e.capacity} tone="emerald" /></div>}
                     </div>
                     <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Budget</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Budget</p>
                       <p className="truncate text-sm font-semibold text-slate-800">{fmtMoney(spent, currency)}{e.budget ? <span className="font-normal text-slate-400"> / {fmtMoney(e.budget, currency)}</span> : ''}</p>
                       {e.budget > 0 && <div className="mt-1.5"><ProgressBar value={spent} max={e.budget} /></div>}
                     </div>

@@ -72,7 +72,7 @@ export default function Tasks() {
   const Row = ({ t }) => {
     const late = t.status !== 'done' && t.dueDate && t.dueDate < today
     return (
-      <li className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+      <li className="flex items-center gap-3 px-4 py-3 hover:bg-white/55">
         <button type="button" disabled={!w} onClick={() => toggle(t)} aria-label="Toggle done"
           className={cx('flex h-5 w-5 shrink-0 items-center justify-center rounded-full ring-1 transition', t.status === 'done' ? 'bg-emerald-500 text-white ring-emerald-500' : 'ring-slate-300 hover:ring-indigo-500')}>
           {t.status === 'done' && <Icon name="check" className="h-3 w-3" strokeWidth={3} />}
@@ -98,13 +98,13 @@ export default function Tasks() {
       <PageHeader title="Tasks" subtitle={`${counts.open} open · ${counts.overdue} overdue`}
         actions={w && <Button icon="plus" onClick={() => setModal({})}>New task</Button>} />
 
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput value={q} onChange={setQ} placeholder="Search tasks…" className="lg:w-72" />
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+      <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center">
+        <SearchInput value={q} onChange={setQ} placeholder="Search tasks…" className="xl:w-72" />
+        <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
           <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'Everyone' }, { value: 'mine', label: 'My tasks' }]} />
-          {view === 'list' && <Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-36"
+          {view === 'list' && <Select value={status} onChange={(e) => setStatus(e.target.value)} className="!w-auto min-w-36 flex-1 md:flex-none"
             options={[{ value: 'open', label: 'Open' }, { value: 'overdue', label: 'Overdue' }, ...TASK_STATUS]} placeholder="All tasks" />}
-          <Select value={eventId} onChange={(e) => setEventId(e.target.value)} className="!w-48" placeholder="All events"
+          <Select value={eventId} onChange={(e) => setEventId(e.target.value)} className="!w-auto min-w-40 flex-1 md:flex-none md:!w-52" placeholder="All events"
             options={[{ value: '_none', label: 'General (no event)' }, ...events.data.map((e) => ({ value: e.id, label: e.name }))]} />
           <Segmented value={view} onChange={setView} options={[{ value: 'list', icon: 'list', title: 'List' }, { value: 'board', icon: 'grid', title: 'Board' }]} />
         </div>
@@ -115,7 +115,7 @@ export default function Tasks() {
           {list.length === 0 ? (
             <EmptyState icon="checkCircle" title={tasks.data.length ? 'No tasks match' : 'No tasks yet'} description={tasks.data.length ? 'Try a different filter.' : 'Create tasks to keep your team on track.'}
               action={!tasks.data.length && w && <Button icon="plus" onClick={() => setModal({})}>New task</Button>} />
-          ) : <ul className="divide-y divide-slate-100">{list.map((t) => <Row key={t.id} t={t} />)}</ul>}
+          ) : <ul className="divide-y divide-slate-900/[0.06]">{list.map((t) => <Row key={t.id} t={t} />)}</ul>}
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
@@ -125,7 +125,7 @@ export default function Tasks() {
               .filter((x) => (scope !== 'mine' || x.assigneeId === user.uid) && (!eventId || (eventId === '_none' ? !x.eventId : x.eventId === eventId)))
               .filter((x) => !q.trim() || [x.title, x.eventName, x.assigneeName].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))
             return (
-              <div key={col.value} className="rounded-xl bg-slate-100/70 p-3"
+              <div key={col.value} className="rounded-2xl glass-soft p-3"
                 onDragOver={(e) => w && e.preventDefault()}
                 onDrop={(e) => { const id = e.dataTransfer.getData('text/task'); const t = tasks.data.find((x) => x.id === id); if (t) move(t, col.value) }}>
                 <div className="mb-3 flex items-center justify-between px-1">
@@ -135,17 +135,17 @@ export default function Tasks() {
                 <div className="space-y-2">
                   {items.map((t) => (
                     <div key={t.id} draggable={w} onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)} onClick={() => setModal({ item: t })}
-                      className="cursor-pointer rounded-lg bg-white p-3 shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-300">
+                      className="cursor-pointer rounded-xl border border-white/90 bg-white/80 p-3.5 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-indigo-900/10">
                       <p className="text-sm font-medium text-slate-800">{t.title}</p>
                       <p className="mt-0.5 truncate text-xs text-slate-500">{t.eventName || 'General'}</p>
                       <div className="mt-2.5 flex items-center justify-between">
                         <OptionBadge list={PRIORITIES} value={t.priority} />
                         <span className={cx('text-xs', t.status !== 'done' && t.dueDate && t.dueDate < today ? 'font-semibold text-rose-600' : 'text-slate-500')}>{t.dueDate ? fmtDate(t.dueDate, { month: 'short', day: 'numeric' }) : ''}</span>
                       </div>
-                      {t.assigneeName && <p className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">{t.assigneeName}</p>}
+                      {t.assigneeName && <p className="mt-2 border-t border-slate-900/[0.06] pt-2 text-xs text-slate-500">{t.assigneeName}</p>}
                     </div>
                   ))}
-                  {!items.length && <p className="rounded-lg border border-dashed border-slate-300 py-6 text-center text-xs text-slate-400">Drop tasks here</p>}
+                  {!items.length && <p className="rounded-xl border-2 border-dashed border-white/80 py-6 text-center text-xs text-slate-400">Drop tasks here</p>}
                 </div>
               </div>
             )

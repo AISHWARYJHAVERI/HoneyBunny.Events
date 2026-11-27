@@ -160,15 +160,15 @@ function Activity() {
   const icon = { created: 'plus', updated: 'pencil', deleted: 'trash', invited: 'mail', joined: 'user', removed: 'x', role_changed: 'shield', settings: 'cog' }
   return (
     <Card className="overflow-hidden">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-900/[0.06] px-5 py-4">
         <h2 className="font-semibold text-slate-900">Audit log</h2>
         <p className="text-xs text-slate-500">Last 200 actions. Entries are append-only and cannot be edited or deleted.</p>
       </div>
       {loading ? <p className="p-6 text-sm text-slate-500">Loading…</p> : data.length === 0 ? <EmptyState icon="bolt" title="No activity yet" /> : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-slate-900/[0.06]">
           {data.map((a) => (
             <li key={a.id} className="flex gap-3 px-5 py-3 text-sm">
-              <span className="mt-0.5 rounded-md bg-slate-100 p-1 text-slate-500"><Icon name={icon[a.action] || 'bolt'} className="h-3.5 w-3.5" /></span>
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md"><Icon name={icon[a.action] || 'bolt'} className="h-3.5 w-3.5" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-slate-700"><b className="font-medium text-slate-900">{a.actorName}</b> {a.action.replace('_', ' ')} <span className="text-slate-500">{a.entity}</span> <span className="font-medium text-slate-900">{a.label}</span></p>
                 <p className="text-xs text-slate-400">{timeAgo(a.createdAt)}</p>

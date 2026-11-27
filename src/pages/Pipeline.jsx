@@ -79,14 +79,14 @@ export default function Pipeline() {
         )} />
       <SearchInput value={q} onChange={setQ} placeholder="Search leads…" className="mb-5 sm:w-80" />
 
-      <div className="scroll-thin -mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-        <div className="flex min-w-max gap-4">
+      <div className="scroll-thin -mx-4 snap-x snap-mandatory overflow-x-auto scroll-px-4 px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="flex min-w-max snap-x snap-mandatory gap-3 sm:gap-4">
           {LEAD_STAGES.map((st) => {
             const items = filtered.filter((l) => (l.stage || 'new') === st.value)
             const total = items.reduce((a, l) => a + (Number(l.value) || 0), 0)
             return (
               <div key={st.value}
-                className={cx('flex w-72 flex-col rounded-xl p-3 transition', over === st.value ? 'bg-indigo-50 ring-2 ring-indigo-300' : 'bg-slate-100/70')}
+                className={cx('flex w-[84vw] shrink-0 snap-start flex-col rounded-2xl p-3 transition sm:w-72', over === st.value ? 'bg-indigo-500/10 ring-2 ring-indigo-400/60 backdrop-blur' : 'glass-soft')}
                 onDragOver={(e) => { if (w) { e.preventDefault(); setOver(st.value) } }}
                 onDragLeave={() => setOver(null)}
                 onDrop={(e) => { setOver(null); const l = leads.data.find((x) => x.id === e.dataTransfer.getData('text/lead')); if (l) move(l, st.value) }}>
@@ -97,7 +97,7 @@ export default function Pipeline() {
                 <div className="min-h-24 space-y-2">
                   {items.map((l) => (
                     <div key={l.id} draggable={w} onDragStart={(e) => e.dataTransfer.setData('text/lead', l.id)} onClick={() => setModal({ item: l })}
-                      className="group cursor-pointer rounded-lg bg-white p-3 shadow-sm ring-1 ring-slate-200 transition hover:shadow hover:ring-indigo-300">
+                      className="group cursor-pointer rounded-xl border border-white/90 bg-white/80 p-3.5 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-indigo-900/10">
                       <p className="text-sm font-semibold text-slate-800">{l.title}</p>
                       {l.contactName && <p className="mt-0.5 truncate text-xs text-slate-500">{l.contactName}</p>}
                       <div className="mt-3 flex items-center justify-between text-xs">
@@ -106,16 +106,16 @@ export default function Pipeline() {
                       </div>
                       {(l.eventType || l.guests > 0) && <p className="mt-1.5 text-[11px] text-slate-400">{[l.eventType, l.guests ? `${l.guests} guests` : ''].filter(Boolean).join(' · ')}</p>}
                       {w && (
-                        <div className="mt-2.5 flex gap-1 border-t border-slate-100 pt-2 sm:hidden sm:group-hover:flex">
+                        <div className="mt-2.5 flex gap-1 border-t border-slate-900/[0.06] pt-2 lg:hidden lg:group-hover:flex">
                           <select value={l.stage || 'new'} onClick={(e) => e.stopPropagation()} onChange={(e) => move(l, e.target.value)}
-                            className="flex-1 rounded border-0 bg-slate-50 py-0.5 pl-1.5 text-[11px] text-slate-600 ring-1 ring-slate-200" aria-label="Move to stage">
+                            className="select-chevron h-7 flex-1 rounded-lg border border-slate-900/10 bg-white/70 pl-2 pr-7 text-[11px] font-semibold text-slate-600" aria-label="Move to stage">
                             {LEAD_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                           </select>
                         </div>
                       )}
                     </div>
                   ))}
-                  {!items.length && <p className="rounded-lg border border-dashed border-slate-300 py-6 text-center text-xs text-slate-400">{w ? 'Drag leads here' : 'Empty'}</p>}
+                  {!items.length && <p className="rounded-xl border-2 border-dashed border-white/80 py-6 text-center text-xs text-slate-400">{w ? 'Drag leads here' : 'Empty'}</p>}
                 </div>
               </div>
             )

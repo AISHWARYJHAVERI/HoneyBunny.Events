@@ -1,4 +1,5 @@
 import CrudPage from '../components/CrudPage'
+import { TEMPLATES } from '../lib/whatsapp'
 import { Badge } from '../components/ui'
 import Icon from '../components/Icon'
 import { VENDOR_CATEGORIES } from '../lib/schema'
@@ -25,7 +26,7 @@ const columns = [
   { key: 'category', label: 'Category', render: (r) => (r.category ? <Badge color="indigo">{r.category}</Badge> : '—') },
   { key: 'email', label: 'Contact', hideOnMobile: true, render: (r) => <div className="text-xs"><p>{r.email || '—'}</p><p className="text-slate-500">{r.phone}</p></div> },
   {
-    key: 'website', label: 'Website', hideOnMobile: true, render: (r) => {
+    key: 'website', label: 'Website', hideOnMobile: true, className: 'hidden xl:table-cell', render: (r) => {
       const u = safeUrl(r.website)
       return u ? <a href={u} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-indigo-600 hover:underline">{r.website.replace(/^https?:\/\//, '')}</a> : '—'
     },
@@ -35,7 +36,7 @@ const columns = [
 
 export default function Vendors() {
   return (
-    <CrudPage collection="vendors" title="Vendors" singular="Vendor" icon="briefcase" fields={fields} columns={columns}
+    <CrudPage whatsapp={{ templates: TEMPLATES.vendor }} collection="vendors" title="Vendors" singular="Vendor" icon="briefcase" fields={fields} columns={columns}
       searchKeys={['name', 'category', 'contactName', 'email', 'phone', 'notes']}
       filter={{ key: 'category', options: VENDOR_CATEGORIES, placeholder: 'All categories' }}
       emptyText="Keep your caterers, venues, photographers and suppliers organized and rated."

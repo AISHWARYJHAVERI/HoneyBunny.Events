@@ -12,6 +12,8 @@ import { FormModal } from '../components/EntityForm'
 import Icon from '../components/Icon'
 import { eventFields, withClientName } from './eventFields'
 import { taskFields, withTaskNames } from './Tasks'
+import { WhatsAppButton, WhatsAppModal } from '../components/WhatsApp'
+import { TEMPLATES, eventVars } from '../lib/whatsapp'
 
 const guestFields = [
   { name: 'name', label: 'Full name', required: true },
@@ -39,7 +41,7 @@ export default function EventDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const toast = useToast()
-  const { orgId, role, ctx, currency } = useAuth()
+  const { orgId, role, ctx, currency, org } = useAuth()
   const ev = useDocument(orgId, 'events', id)
   const guests = useCollection(orgId, 'guests', { filter: ['eventId', '==', id], order: 'name', dir: 'asc' })
   const tasks = useCollection(orgId, 'tasks', { filter: ['eventId', '==', id], order: 'dueDate', dir: 'asc' })
@@ -53,6 +55,7 @@ export default function EventDetail() {
   const [modal, setModal] = useState(null) // { kind: 'guest'|'task'|'expense', item }
   const [confirm, setConfirm] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [wa, setWa] = useState(null) // { recipients, templates, title, entity }
   const [gq, setGq] = useState('')
   const [rsvpFilter, setRsvpFilter] = useState('')
   const w = can(role, 'write')
@@ -83,6 +86,10 @@ export default function EventDetail() {
   }
   const e = ev.data
   const remaining = (Number(e.budget) || 0) - s.spent
+  const waVars = { ...eventVars(e, org), status: EVENT_STATUS.find((x) => x.value === e.status)?.label || 'Planning', confirmed: s.yes, invited: s.total }
+  const client = contacts.data.find((c) => c.id === e.clientId)
+  const guestRecipient = (g) => ({ id: g.id, name: g.name, phone: g.phone })
+  const openGuestWa = (list, title) => setWa({ recipients: list.map(guestRecipient), templates: TEMPLATES.guest, title, entity: 'guests' })
 
   const quick = async (name, item, patch) => {
     try { await updateRecord(ctx, name, item.id, patch, { log: false }) } catch (err) { toast.error(err) }
@@ -132,6 +139,7 @@ export default function EventDetail() {
         </button>
       ),
     },
+    { key: '_wa', label: 'WhatsApp', sortable: false, render: (g) => <WhatsAppButton compact disabled={!g.phone} onClick={() => openGuestWa([g], `WhatsApp ${g.name}`)} /> },
   ]
 
   const tabs = [
@@ -161,6 +169,7 @@ export default function EventDetail() {
             <Select value={e.status || 'planning'} onChange={(ev2) => updateRecord(ctx, 'events', id, { status: ev2.target.value }, { label: e.name }).then(() => toast.success('Status updated')).catch(toast.error)}
               options={EVENT_STATUS} className="md:!w-40" aria-label="Change status" />
           )}
+          {client?.phone && <WhatsAppButton label="Message client" onClick={() => setWa({ recipients: [{ id: client.id, name: client.name, phone: client.phone }], templates: TEMPLATES.client, title: `WhatsApp ${client.name}`, entity: 'contacts' })} />}
           {w && <Button variant="secondary" icon="pencil" onClick={() => setEditing(true)}>Edit</Button>}
           {d && <Button variant="secondary" icon="trash" className="!text-rose-600" onClick={() => setConfirmDelete(true)}>Delete</Button>}
         </div>
@@ -228,6 +237,8 @@ export default function EventDetail() {
                 { label: 'Name', key: 'name' }, { label: 'Email', key: 'email' }, { label: 'Phone', key: 'phone' }, { label: 'Ticket', key: 'ticketType' },
                 { label: 'RSVP', key: 'rsvp' }, { label: 'Checked in', value: (g) => (g.checkedIn ? 'Yes' : 'No') }, { label: 'Notes', key: 'notes' },
               ])}>Export</Button>
+              <WhatsAppButton label="WhatsApp guests" className="!h-8 !rounded-lg !px-3 !text-xs" disabled={!filteredGuests.some((g) => g.phone)}
+                onClick={() => openGuestWa(filteredGuests.filter((g) => g.phone), `WhatsApp ${filteredGuests.filter((g) => g.phone).length} guests`)} />
               {w && <Button variant="secondary" size="sm" icon="upload" onClick={() => setBulkOpen(true)}>Bulk add</Button>}
               {w && <Button size="sm" icon="plus" onClick={() => setModal({ kind: 'guest' })}>Add guest</Button>}
             </div>
@@ -312,8 +323,10 @@ export default function EventDetail() {
         fields={modal?.kind === 'guest' ? guestFields : modal?.kind === 'task' ? taskFields([e], members.data).filter((f) => f.name !== 'eventId') : expenseFields(vendors.data)}
         initial={modal?.item || (modal?.kind === 'task' ? { eventId: id } : undefined)}
         onSubmit={saveModal}
+        extra={modal?.kind === 'guest' && modal.item?.phone ? <WhatsAppButton onClick={() => openGuestWa([modal.item], `WhatsApp ${modal.item.name}`)} /> : null}
         onDelete={modal?.item && d ? () => askDelete(modal.kind === 'guest' ? 'guests' : modal.kind === 'task' ? 'tasks' : 'expenses', modal.item, modal.kind) : undefined} />
 
+      <WhatsAppModal open={!!wa} onClose={() => setWa(null)} recipients={wa?.recipients || []} templates={wa?.templates} vars={waVars} title={wa?.title} entity={wa?.entity} />
       <BulkGuests open={bulkOpen} onClose={() => setBulkOpen(false)} onImport={async (rows) => { await createMany(ctx, 'guests', rows.map((r) => ({ ...r, eventId: id }))); toast.success(`${rows.length} guests added`) }} />
 
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title} message={confirm?.message} onConfirm={async () => { await confirm.run() }} />

@@ -24,6 +24,9 @@ service cloud.firestore {
     function optBool(d, k) { return !(k in d) || d[k] is bool; }
     function optEnum(d, k, vals) { return !(k in d) || d[k] in vals; }
 
+    // Default WhatsApp/phone country code for an org: up to 4 digits, e.g. "91".
+    function validCountryCode(d) { return !('countryCode' in d) || (d.countryCode is string && d.countryCode.matches('^[0-9]{0,4}$')); }
+
     function meta() { return ['createdAt', 'createdBy', 'updatedAt', 'updatedBy']; }
     function createMeta(d) {
       return d.createdBy == uid() && d.createdAt == request.time && d.updatedBy == uid() && d.updatedAt == request.time;
@@ -96,13 +99,15 @@ service cloud.firestore {
     match /orgs/{orgId} {
       allow read: if isMember(orgId);
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'currency', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'currency', 'countryCode', 'createdAt'])
+        && validCountryCode(request.resource.data)
         && request.resource.data.ownerId == uid()
         && reqStr(request.resource.data, 'name', 100)
         && optStr(request.resource.data, 'currency', 3)
         && request.resource.data.createdAt == request.time;
       allow update: if isAdmin(orgId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'currency', 'countryCode'])
+        && validCountryCode(request.resource.data)
         && reqStr(request.resource.data, 'name', 100)
         && optStr(request.resource.data, 'currency', 3);
       allow delete: if false;
@@ -159,7 +164,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['actorId', 'actorName', 'action', 'entity', 'entityId', 'label', 'createdAt'])
           && request.resource.data.actorId == uid()
           && request.resource.data.createdAt == request.time
-          && request.resource.data.action in ['created', 'updated', 'deleted', 'invited', 'joined', 'removed', 'role_changed', 'settings']
+          && request.resource.data.action in ['created', 'updated', 'deleted', 'invited', 'joined', 'removed', 'role_changed', 'settings', 'messaged']
           && optStr(request.resource.data, 'actorName', 100) && optStr(request.resource.data, 'entity', 50)
           && optStr(request.resource.data, 'entityId', 500) && optStr(request.resource.data, 'label', 200);
         allow update, delete: if false;

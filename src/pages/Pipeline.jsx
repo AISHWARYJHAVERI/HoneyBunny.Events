@@ -7,6 +7,8 @@ import { downloadCSV, fmtDate, fmtMoney } from '../lib/format'
 import { Button, ConfirmDialog, DOT, PageHeader, PageLoader, SearchInput, cx, useToast } from '../components/ui'
 import { FormModal } from '../components/EntityForm'
 import Icon from '../components/Icon'
+import { WhatsAppButton, WhatsAppModal } from '../components/WhatsApp'
+import { TEMPLATES } from '../lib/whatsapp'
 
 const fields = [
   { name: 'title', label: 'Opportunity', required: true, span: 2, placeholder: 'Smith & Co. holiday party' },
@@ -32,6 +34,12 @@ export default function Pipeline() {
   const [confirm, setConfirm] = useState(null)
   const [over, setOver] = useState(null)
   const [converting, setConverting] = useState(false)
+  const [waLead, setWaLead] = useState(null)
+  // Suggest the template that matches the lead's stage.
+  const leadTemplates = (l) => {
+    const pick = l?.stage === 'won' ? 'won' : l?.stage === 'proposal' || l?.stage === 'negotiation' ? 'proposal' : 'followup'
+    return [...TEMPLATES.lead].sort((a, b) => (a.id === pick ? -1 : b.id === pick ? 1 : 0))
+  }
   const w = can(role, 'write')
 
   const filtered = useMemo(() => {
@@ -97,9 +105,10 @@ export default function Pipeline() {
                 <div className="min-h-24 space-y-2">
                   {items.map((l) => (
                     <div key={l.id} draggable={w} onDragStart={(e) => e.dataTransfer.setData('text/lead', l.id)} onClick={() => setModal({ item: l })}
-                      className="group cursor-pointer rounded-xl border border-white/90 bg-white/80 p-3.5 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-indigo-900/10">
+                      className="group relative cursor-pointer rounded-xl border border-white/90 bg-white/80 p-3.5 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-indigo-900/10">
                       <p className="text-sm font-semibold text-slate-800">{l.title}</p>
-                      {l.contactName && <p className="mt-0.5 truncate text-xs text-slate-500">{l.contactName}</p>}
+                      {l.contactName && <p className="mt-0.5 truncate pr-9 text-xs text-slate-500">{l.contactName}</p>}
+                      {l.phone && <WhatsAppButton compact className="absolute right-2.5 top-2.5 !h-7 !w-7" onClick={() => setWaLead(l)} />}
                       <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-900">{fmtMoney(l.value, currency)}</span>
                         <span className="flex items-center gap-1 text-slate-500">{l.eventDate && <><Icon name="calendar" className="h-3.5 w-3.5" />{fmtDate(l.eventDate, { month: 'short', day: 'numeric' })}</>}</span>
@@ -131,7 +140,15 @@ export default function Pipeline() {
           toast.success(modal.item ? 'Lead saved' : 'Lead created')
         }}
         onDelete={modal?.item && can(role, 'delete') ? () => setConfirm(modal.item) : undefined}
-        extra={modal?.item && w && <Button variant="soft" icon="arrowRight" loading={converting} onClick={() => convert(modal.item)}>Convert to event</Button>} />
+        extra={modal?.item && (
+          <>
+            {modal.item.phone && <WhatsAppButton onClick={() => setWaLead(modal.item)} />}
+            {w && <Button variant="soft" icon="arrowRight" loading={converting} onClick={() => convert(modal.item)}>Convert to event</Button>}
+          </>
+        )} />
+      <WhatsAppModal open={!!waLead} onClose={() => setWaLead(null)} entity="leads" title={waLead ? `WhatsApp ${waLead.contactName || waLead.title}` : ''}
+        recipients={waLead ? [{ id: waLead.id, name: waLead.contactName || waLead.title, phone: waLead.phone }] : []}
+        templates={leadTemplates(waLead)} vars={waLead ? { title: waLead.title, eventDate: waLead.eventDate ? ` on ${fmtDate(waLead.eventDate, { month: 'long', day: 'numeric', year: 'numeric' })}` : '' } : {}} />
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} title="Delete lead?" message={`“${confirm?.title}” will be permanently removed.`}
         onConfirm={async () => { await deleteRecord(ctx, 'leads', confirm.id, confirm.title); setModal(null); toast.success('Lead deleted') }} />
     </div>

@@ -6,9 +6,10 @@ import { downloadCSV } from '../lib/format'
 import { Button, Card, ConfirmDialog, EmptyState, PageHeader, PageLoader, SearchInput, Select, useToast } from './ui'
 import DataTable from './DataTable'
 import { FormModal } from './EntityForm'
+import { WhatsAppButton, WhatsAppModal } from './WhatsApp'
 
 /** Generic list + create/edit/delete page for simple collections (contacts, vendors). */
-export default function CrudPage({ collection, title, singular, icon, fields, columns, searchKeys, filter, csv, emptyText }) {
+export default function CrudPage({ collection, title, singular, icon, fields, columns, searchKeys, filter, csv, emptyText, whatsapp }) {
   const { orgId, role, ctx } = useAuth()
   const toast = useToast()
   const { data, loading } = useCollection(orgId, collection, { order: LABEL_FIELD[collection], dir: 'asc' })
@@ -16,6 +17,7 @@ export default function CrudPage({ collection, title, singular, icon, fields, co
   const [f, setF] = useState('')
   const [modal, setModal] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [wa, setWa] = useState(null) // recipients for the WhatsApp dialog
   const w = can(role, 'write')
   const labelKey = LABEL_FIELD[collection]
 
@@ -26,11 +28,18 @@ export default function CrudPage({ collection, title, singular, icon, fields, co
 
   if (loading) return <PageLoader />
 
+  const toRecipient = (r) => ({ id: r.id, name: r.contactName || r[labelKey], phone: r.phone })
+  const cols = whatsapp ? [...columns, {
+    key: '_wa', label: '', sortable: false, className: 'w-12 text-right',
+    render: (r) => <WhatsAppButton compact disabled={!r.phone} onClick={() => setWa([toRecipient(r)])} />,
+  }] : columns
+
   return (
     <div>
       <PageHeader title={title} subtitle={`${data.length} ${data.length === 1 ? singular.toLowerCase() : title.toLowerCase()}`}
         actions={(
           <>
+            {whatsapp && <WhatsAppButton label="Message all" disabled={!rows.some((r) => r.phone)} onClick={() => setWa(rows.filter((r) => r.phone).map(toRecipient))} />}
             <Button variant="secondary" icon="download" onClick={() => downloadCSV(`${collection}.csv`, rows, csv)} disabled={!rows.length}>Export</Button>
             {w && <Button icon="plus" onClick={() => setModal({})}>Add {singular.toLowerCase()}</Button>}
           </>
@@ -40,7 +49,7 @@ export default function CrudPage({ collection, title, singular, icon, fields, co
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${title.toLowerCase()}…`} className="sm:w-80" />
           {filter && <Select value={f} onChange={(e) => setF(e.target.value)} options={filter.options} placeholder={filter.placeholder} className="sm:!w-48" />}
         </div>
-        <DataTable columns={columns} rows={rows} onRowClick={(r) => setModal({ item: r })} initialSort={{ key: labelKey, dir: 'asc' }}
+        <DataTable columns={cols} rows={rows} onRowClick={(r) => setModal({ item: r })} initialSort={{ key: labelKey, dir: 'asc' }}
           empty={<EmptyState icon={icon} title={data.length ? `No ${title.toLowerCase()} match` : `No ${title.toLowerCase()} yet`} description={data.length ? 'Try a different search or filter.' : emptyText}
             action={!data.length && w && <Button icon="plus" onClick={() => setModal({})}>Add {singular.toLowerCase()}</Button>} />} />
       </Card>
@@ -53,7 +62,12 @@ export default function CrudPage({ collection, title, singular, icon, fields, co
           else await createRecord(ctx, collection, v)
           toast.success(modal.item ? `${singular} saved` : `${singular} added`)
         }}
-        onDelete={modal?.item && can(role, 'delete') ? () => setConfirm(modal.item) : undefined} />
+        onDelete={modal?.item && can(role, 'delete') ? () => setConfirm(modal.item) : undefined}
+        extra={whatsapp && modal?.item?.phone ? <WhatsAppButton onClick={() => setWa([toRecipient(modal.item)])} /> : null} />
+      {whatsapp && (
+        <WhatsAppModal open={!!wa} onClose={() => setWa(null)} recipients={wa || []} templates={whatsapp.templates} entity={collection}
+          title={wa?.length === 1 ? `WhatsApp ${wa[0].name}` : `WhatsApp ${wa?.length || 0} ${title.toLowerCase()}`} />
+      )}
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} title={`Delete ${singular.toLowerCase()}?`}
         message={`“${confirm?.[labelKey]}” will be permanently removed.`}
         onConfirm={async () => { await deleteRecord(ctx, collection, confirm.id, confirm[labelKey]); setModal(null); toast.success(`${singular} deleted`) }} />

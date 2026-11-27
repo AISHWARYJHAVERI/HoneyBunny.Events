@@ -19,7 +19,7 @@ await updateProfile(cred.user, { displayName: owner.name })
 
 const orgId = doc(collection(db, 'orgs')).id
 let b = writeBatch(db)
-b.set(doc(db, 'orgs', orgId), { name: 'Aurora Events', ownerId: uid, currency: 'USD', createdAt: serverTimestamp() })
+b.set(doc(db, 'orgs', orgId), { name: 'Aurora Events', ownerId: uid, currency: 'USD', countryCode: '91', createdAt: serverTimestamp() })
 b.set(doc(db, 'orgs', orgId, 'members', uid), { uid, email: owner.email, displayName: owner.name, role: 'admin', joinedAt: serverTimestamp() })
 b.set(doc(db, 'users', uid), { email: owner.email, displayName: owner.name, orgs: { [orgId]: 'Aurora Events' }, activeOrgId: orgId, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, { merge: true })
 await b.commit()
@@ -45,7 +45,7 @@ await b.commit()
 
 b = writeBatch(db)
 const names = ['Ava Chen', 'Noah Patel', 'Mia Johnson', 'Liam Garcia', 'Zoe Kim', 'Ethan Brown', 'Isla Novak', 'Omar Haddad', 'Ruby Lee', 'Leo Rossi', 'Nora Silva', 'Kai Tanaka']
-names.forEach((n, i) => add('guests', { eventId: i < 9 ? e1 : e2, name: n, email: `${n.split(' ')[0].toLowerCase()}@guest.test`, phone: '', rsvp: ['yes', 'yes', 'maybe', 'pending', 'no'][i % 5], ticketType: i % 4 === 0 ? 'VIP' : 'General', checkedIn: i % 3 === 0, notes: '' }))
+names.forEach((n, i) => add('guests', { eventId: i < 9 ? e1 : e2, name: n, email: `${n.split(' ')[0].toLowerCase()}@guest.test`, phone: i % 4 === 3 ? '' : i % 2 ? `98765 4${String(3200 + i)}` : `+1 555 01${String(10 + i)}`, rsvp: ['yes', 'yes', 'maybe', 'pending', 'no'][i % 5], ticketType: i % 4 === 0 ? 'VIP' : 'General', checkedIn: i % 3 === 0, notes: '' }))
 add('expenses', { eventId: e1, item: 'Venue hire', category: 'Venue', vendorId: '', vendorName: '', amount: 22000, paid: true, dueDate: day(-5), notes: '' })
 add('expenses', { eventId: e1, item: 'Catering (2 days)', category: 'Catering', vendorId: v1, vendorName: 'Golden Fork Catering', amount: 18500, paid: false, dueDate: day(7), notes: '' })
 add('expenses', { eventId: e1, item: 'Stage AV package', category: 'Equipment', vendorId: v2, vendorName: 'Lumen AV', amount: 9400, paid: false, dueDate: day(9), notes: '' })

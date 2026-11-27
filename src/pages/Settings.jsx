@@ -127,6 +127,7 @@ function Organization() {
   const admin = can(role, 'admin')
   const [name, setName] = useState(org.name)
   const [currency, setCurrency] = useState(org.currency || 'USD')
+  const [countryCode, setCountryCode] = useState(org.countryCode || '')
   const [busy, setBusy] = useState(false)
   const save = async (e) => {
     e.preventDefault()
@@ -134,9 +135,10 @@ function Organization() {
     if (n.length < 2) return toast.error('Name must be at least 2 characters')
     setBusy(true)
     try {
-      await updateDoc(doc(db, 'orgs', org.id), { name: n, currency })
+      const cc = countryCode.replace(/\D/g, '').slice(0, 4)
+      await updateDoc(doc(db, 'orgs', org.id), { name: n, currency, countryCode: cc })
       await updateDoc(doc(db, 'users', ctx.uid), { [`orgs.${org.id}`]: n, updatedAt: serverTimestamp() })
-      logActivity(ctx, 'settings', 'orgs', org.id, `name: ${n}, currency: ${currency}`)
+      logActivity(ctx, 'settings', 'orgs', org.id, `name: ${n}, currency: ${currency}, country code: +${cc || '—'}`)
       toast.success('Organization updated')
     } catch (err) { toast.error(err) } finally { setBusy(false) }
   }
@@ -147,6 +149,12 @@ function Organization() {
       <form onSubmit={save} className="mt-5 grid gap-4 sm:grid-cols-2">
         <Field label="Organization name"><Input value={name} onChange={(e) => setName(e.target.value)} disabled={!admin} maxLength={100} /></Field>
         <Field label="Currency"><Select value={currency} onChange={(e) => setCurrency(e.target.value)} options={CURRENCIES} disabled={!admin} /></Field>
+        <Field label="Default country code" hint="Used for WhatsApp when a phone number is saved without one, e.g. 91 for India, 1 for USA.">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-sm font-semibold text-slate-500">+</span>
+            <Input inputMode="numeric" value={countryCode} onChange={(e) => setCountryCode(e.target.value.replace(/\D/g, '').slice(0, 4))} disabled={!admin} placeholder="91" className="pl-7" />
+          </div>
+        </Field>
         <Field label="Organization ID" hint="Used by support"><Input value={org.id} disabled /></Field>
         {admin && <div className="flex items-end"><Button type="submit" loading={busy}>Save changes</Button></div>}
       </form>
@@ -157,7 +165,7 @@ function Organization() {
 function Activity() {
   const { orgId } = useAuth()
   const { data, loading } = useCollection(orgId, 'activity', { max: 200 })
-  const icon = { created: 'plus', updated: 'pencil', deleted: 'trash', invited: 'mail', joined: 'user', removed: 'x', role_changed: 'shield', settings: 'cog' }
+  const icon = { messaged: 'phone', created: 'plus', updated: 'pencil', deleted: 'trash', invited: 'mail', joined: 'user', removed: 'x', role_changed: 'shield', settings: 'cog' }
   return (
     <Card className="overflow-hidden">
       <div className="border-b border-slate-900/[0.06] px-5 py-4">

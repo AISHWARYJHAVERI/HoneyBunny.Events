@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, signOut } from 'firebase/auth'
-import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
-import { auth, db } from '../firebase'
+import { auth } from '../firebase'
+
+// Firestore is loaded on demand (not needed on the login page), see src/store.js.
+let storePromise = null
+const loadStore = () => (storePromise ||= import('../store'))
 
 const AuthCtx = createContext(null)
 
@@ -12,8 +15,13 @@ export function AuthProvider({ children }) {
   const [org, setOrg] = useState(undefined)
   const [tick, force] = useState(0)
   const [resolvedFor, setResolvedFor] = useState(null) // org id whose membership/org state is final
+  const [fs, setFs] = useState(null) // Firestore module, loaded after sign-in
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
+    if (u) {
+      setProfile(undefined) // "still loading" until the database client is ready and the profile arrives
+      loadStore().then(setFs) // start downloading the database client right away
+    }
     setUser(u)
     if (!u) { setProfile(null); setMembership(null); setOrg(null) }
   }), [])
@@ -22,6 +30,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined
     setProfile(undefined)
+    if (!fs) return undefined
+    const { db, doc, onSnapshot, setDoc, serverTimestamp } = fs
     const ref = doc(db, 'users', user.uid)
     return onSnapshot(ref, (snap) => {
       if (!snap.exists()) {
@@ -32,13 +42,14 @@ export function AuthProvider({ children }) {
       }
       setProfile({ id: snap.id, ...snap.data() })
     }, (e) => { console.error('profile', e); setProfile(null) })
-  }, [user])
+  }, [user, fs])
 
   const activeOrgId = profile?.activeOrgId || null
 
   // Membership + organisation of the active org
   useEffect(() => {
-    if (!user || !activeOrgId) { setMembership(null); setOrg(null); return undefined }
+    if (!user || !activeOrgId || !fs) { setMembership(null); setOrg(null); return undefined }
+    const { db, doc, onSnapshot, updateDoc, deleteField, serverTimestamp } = fs
     setMembership(undefined); setOrg(undefined)
     let unsubOrg = null
     let retry = null
@@ -66,7 +77,7 @@ export function AuthProvider({ children }) {
       if (!unsubOrg && !retry) listenOrg()
     }, (e) => { console.error('membership', e); setMembership(null); setOrg(null); setResolvedFor(activeOrgId) })
     return () => { alive = false; clearTimeout(retry); unsubMem(); if (unsubOrg) unsubOrg() }
-  }, [user, activeOrgId])
+  }, [user, activeOrgId, fs])
 
   const value = useMemo(() => {
     const name = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'User'
@@ -86,11 +97,17 @@ export function AuthProvider({ children }) {
         force((n) => n + 1)
       },
       async switchOrg(orgId) {
+        const { db, doc, updateDoc, serverTimestamp } = await loadStore()
         await updateDoc(doc(db, 'users', user.uid), { activeOrgId: orgId, updatedAt: serverTimestamp() })
       },
-      logout: () => signOut(auth),
+      async logout() {
+        // Clear this device's offline copy of the data, then start fresh.
+        if (storePromise) await (await storePromise).wipeLocalData()
+        await signOut(auth)
+        window.location.replace('/login')
+      },
     }
-  }, [user, profile, membership, org, activeOrgId, tick, resolvedFor])
+  }, [user, profile, membership, org, activeOrgId, tick, resolvedFor, fs])
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
 }

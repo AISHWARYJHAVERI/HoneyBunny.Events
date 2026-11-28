@@ -1,4 +1,4 @@
-import { Logo } from '../../components/Layout'
+import { Logo } from '../../components/Logo'
 import Icon from '../../components/Icon'
 
 const FEATURES = [

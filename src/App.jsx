@@ -2,12 +2,14 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PageLoader, ToastProvider } from './components/ui'
-import Layout from './components/Layout'
-import Login from './pages/auth/Login'
-import Signup from './pages/auth/Signup'
-import ResetPassword from './pages/auth/ResetPassword'
-import Onboarding from './pages/Onboarding'
-import PublicRsvp from './pages/PublicRsvp'
+
+// Every screen is its own small file, downloaded only when it is opened.
+const Layout = lazy(() => import('./components/Layout'))
+const Login = lazy(() => import('./pages/auth/Login'))
+const Signup = lazy(() => import('./pages/auth/Signup'))
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const PublicRsvp = lazy(() => import('./pages/PublicRsvp'))
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Events = lazy(() => import('./pages/Events'))
@@ -48,6 +50,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
+          <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
             <Route path="/signup" element={<PublicOnly><Signup /></PublicOnly>} />
@@ -69,6 +72,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   collection, doc, onSnapshot, orderBy, query, where, serverTimestamp, writeBatch, getDocs, limit as qLimit,
 } from 'firebase/firestore'
-import { db } from '../firebase'
+import { db } from '../store'
 import { FIELDS, NUMBER_FIELDS, BOOL_FIELDS, LONG_FIELDS, LIST_FIELDS, LABEL_FIELD, EVENT_CHILDREN, TRIP_TYPES } from './schema'
 import { tsToDate } from './format'
 

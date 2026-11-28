@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { db } from '../store'
 import { useAuth } from '../context/AuthContext'
 import { logActivity, useCollection } from '../lib/db'
 import { can, ROLES } from '../lib/schema'

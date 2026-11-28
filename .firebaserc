@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "eventflow-crm-2611"
-  }
+  },
+  "targets": {
+    "eventflow-crm-2611": {
+      "hosting": {
+        "legacy": [
+          "eventflow-crm-2611"
+        ],
+        "hunnybunny": [
+          "hunnybunny-events"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

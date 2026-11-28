@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { ROLES } from '../lib/schema'
 import Icon from './Icon'
 import { Avatar, cx, useToast } from './ui'
+import { Logo } from './Logo'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'home', end: true },
@@ -27,16 +28,6 @@ const BOTTOM = [
   { to: '/tasks', label: 'Tasks', icon: 'checkCircle' },
 ]
 
-export function Logo({ className, light = false }) {
-  return (
-    <div className={cx('flex items-center gap-2.5', className)}>
-      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 shadow-glow ring-1 ring-white/40">
-        <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round"><path d="M6 7h12M6 12h8M6 17h12" /></svg>
-      </div>
-      <span className={cx('text-[17px] font-extrabold tracking-tight', light ? 'text-white' : 'text-slate-900')}>Event<span className={light ? 'text-indigo-200' : 'text-gradient'}>Flow</span></span>
-    </div>
-  )
-}
 
 function OrgSwitcher() {
   const { org, profile, role, switchOrg } = useAuth()
@@ -172,9 +163,26 @@ function BottomNav({ onMore }) {
   )
 }
 
+// Once the app is open and idle, quietly download the main pages so navigating feels instant.
+const PREFETCH = [
+  () => import('../pages/Dashboard'), () => import('../pages/Events'), () => import('../pages/EventDetail'),
+  () => import('../pages/Logistics'), () => import('../pages/Tasks'), () => import('../pages/Calendar'),
+  () => import('../pages/Pipeline'), () => import('../pages/Contacts'), () => import('../pages/Vendors'),
+]
+function usePrefetchPages() {
+  useEffect(() => {
+    if (navigator.connection?.saveData) return undefined
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500))
+    const cancel = window.cancelIdleCallback || clearTimeout
+    const h = idle(() => PREFETCH.forEach((load, i) => setTimeout(() => load().catch(() => {}), i * 150)))
+    return () => cancel(h)
+  }, [])
+}
+
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
+  usePrefetchPages()
   useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [loc.pathname])
   useEffect(() => {
     if (!open) return undefined

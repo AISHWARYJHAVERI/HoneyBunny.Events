@@ -1,8 +1,8 @@
-# EventFlow CRM
+# HunnyBunny — Event Management CRM
 
 Event-management CRM on Firebase (Auth + Cloud Firestore + Hosting), built with React, Vite and Tailwind CSS.
 
-**Live:** https://eventflow-crm-2611.web.app · **Firebase project:** `eventflow-crm-2611`
+**Live:** https://hunnybunny-events.web.app (the old https://eventflow-crm-2611.web.app address forwards here) · **Firebase project:** `eventflow-crm-2611` (project IDs can't be renamed)
 
 ## Features
 - **Accounts & workspaces** — email/password sign-up, email verification, password reset and password change. Each organization is its own isolated workspace; one user can belong to several and switch between them.
@@ -31,6 +31,14 @@ Event-management CRM on Firebase (Auth + Cloud Firestore + Hosting), built with 
 - Public RSVP pages use unguessable tokens. A guest can read and answer only their own invitation; they can't list invitations, see other guests or change event details.
 - Hosting sends CSP, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy and Permissions-Policy headers.
 - CSV exports neutralise spreadsheet formula injection; external links are protocol-checked.
+
+## Performance
+- The startup bundle holds only React, Firebase Auth and the UI kit. Every screen is a separate file that loads when it's opened.
+- Firestore (the largest library) loads only after sign-in, so the login and sign-up pages stay light.
+- Vendor libraries are split into their own long-cached files, so after a deploy returning visitors only re-download the app code.
+- A Firestore offline cache (IndexedDB) shows data instantly on repeat visits; it's cleared on sign-out.
+- The main pages are prefetched in the background once the app is idle, there's an instant splash screen, and connections to Firebase are opened early.
+- App pages are never cached, so every visit gets the latest deploy; hashed assets are cached for a year.
 
 ## Develop
 ```bash

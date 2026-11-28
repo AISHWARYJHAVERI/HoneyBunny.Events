@@ -8,7 +8,7 @@ import App from './App.jsx'
 // showing a blank screen.
 window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault()
-  const key = 'hunnybunny.reloadedAt'
+  const key = 'honeybunny.reloadedAt'
   const last = Number(sessionStorage.getItem(key) || 0)
   if (Date.now() - last > 30000) {
     sessionStorage.setItem(key, String(Date.now()))

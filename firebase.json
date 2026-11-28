@@ -7,7 +7,7 @@
   },
   "hosting": [
     {
-      "target": "hunnybunny",
+      "target": "honeybunny",
       "public": "dist",
       "ignore": [
         "firebase.json",
@@ -80,7 +80,23 @@
       "redirects": [
         {
           "regex": "^/(?P<path>.*)$",
-          "destination": "https://hunnybunny-events.web.app/:path",
+          "destination": "https://honeybunny-events.web.app/:path",
+          "type": 301
+        }
+      ]
+    },
+    {
+      "target": "legacy-hunnybunny",
+      "public": "dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "redirects": [
+        {
+          "regex": "^/(?P<path>.*)$",
+          "destination": "https://honeybunny-events.web.app/:path",
           "type": 301
         }
       ]

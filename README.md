@@ -1,8 +1,8 @@
-# HunnyBunny — Event Management CRM
+# HoneyBunny — Event Management CRM
 
 Event-management CRM on Firebase (Auth + Cloud Firestore + Hosting), built with React, Vite and Tailwind CSS.
 
-**Live:** https://hunnybunny-events.web.app (the old https://eventflow-crm-2611.web.app address forwards here) · **Firebase project:** `eventflow-crm-2611` (project IDs can't be renamed)
+**Live:** https://honeybunny-events.web.app (the old https://hunnybunny-events.web.app and https://eventflow-crm-2611.web.app addresses forward here) · **Firebase project:** `eventflow-crm-2611` (project IDs can't be renamed)
 
 ## Features
 - **Accounts & workspaces** — email/password sign-up, email verification, password reset and password change. Each organization is its own isolated workspace; one user can belong to several and switch between them.

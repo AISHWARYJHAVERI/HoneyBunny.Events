@@ -8,7 +8,10 @@
         "legacy": [
           "eventflow-crm-2611"
         ],
-        "hunnybunny": [
+        "honeybunny": [
+          "honeybunny-events"
+        ],
+        "legacy-hunnybunny": [
           "hunnybunny-events"
         ]
       }

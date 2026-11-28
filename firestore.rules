@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// HunnyBunny — multi-tenant security rules.
+// HoneyBunny — multi-tenant security rules.
 // Every record lives under /orgs/{orgId}/... and is only reachable by members of that org.
 // Roles: admin > manager > member > viewer. Field whitelists mirror src/lib/schema.js.
 service cloud.firestore {
